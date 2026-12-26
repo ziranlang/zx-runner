@@ -4,6 +4,10 @@
 #include <stdlib.h>
 #include <time.h>
 
+static void wait_us(unsigned delay) {
+  nanosleep(&(struct timespec){0, (long)delay * 1000}, NULL);
+}
+
 static ZxValue execute(ZxRuntime *runtime, ZxValue self, const ZxValue *args,
                        size_t count) {
   (void)self;
@@ -17,16 +21,7 @@ static ZxValue execute(ZxRuntime *runtime, ZxValue self, const ZxValue *args,
     zx_error("This file is a library. Open it in ZX Runner with export support.");
   }
   zx_start(runtime);
-  while (zx_async_pending(runtime)) {
-    if (!zx_async_pump(runtime)) {
-      if (zx_async_stuck(runtime)) {
-        break;
-      }
-      unsigned delay = zx_async_wait_us(runtime);
-      nanosleep(&(struct timespec){0, (long)delay * 1000}, NULL);
-    }
-  }
-  zx_async_check_root(runtime);
+  zx_launch_drain(runtime, wait_us, NULL, NULL);
   return zx_launch_result(runtime);
 }
 
