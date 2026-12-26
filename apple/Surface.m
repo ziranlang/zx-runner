@@ -4,10 +4,7 @@
 #else
 #import <OpenGLES/ES3/gl.h>
 #endif
-#include "platform/gpu/renderer.h"
-#include "zx/ui/internal.h"
-
-extern GpuCapture zx_apple_paint(void);
+#include "Provider.h"
 
 @implementation ZXDocument {
 @public

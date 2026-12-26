@@ -1,14 +1,13 @@
 #include "display.h"
+#ifdef __APPLE__
+#include "../apple/Provider.h"
+#else
 #include "zx/ui/internal.h"
+#endif
 #include "platform/posix/image.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
-
-#ifdef __APPLE__
-#include "platform/gpu/scene.h"
-extern GpuCapture zx_apple_paint(void);
-#endif
 
 static char error[1024];
 

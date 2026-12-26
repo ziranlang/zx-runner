@@ -2,10 +2,7 @@
 #import <CoreText/CoreText.h>
 #import <Foundation/Foundation.h>
 #import <ImageIO/ImageIO.h>
-#include "platform/gpu/controls.h"
-#include "platform/gpu/rgba.h"
-#include "ui/image_draw.h"
-#include "ui/text_input.h"
+#include "Provider.h"
 
 static CTFontRef fontFor(float size, int weight, int italic) {
   CTFontRef font =
