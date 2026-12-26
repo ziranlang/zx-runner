@@ -5,6 +5,7 @@ import hashlib
 import os
 from pathlib import Path
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
@@ -21,6 +22,47 @@ def link(path, target):
         pending = Path(stage) / 'link'
         pending.symlink_to(target)
         pending.replace(path)
+
+
+def runner_entry(path, binary, data):
+    escaped = str(binary).replace('%', '%%').replace('"', r'\"')
+    execute = f'Exec="{escaped}" %f'
+    entry = f'''[Desktop Entry]
+Type=Application
+Name=ZX Runner
+Comment=Open a portable ZX program
+{execute}
+TryExec={binary}
+Terminal=false
+MimeType=application/x-ziran-bundle;
+Categories=Development;
+'''
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise SystemExit(f'Preserving unrelated launcher at {path}')
+    if path.is_file():
+        old = path.read_text()
+        section = old.split('\n[', 1)[0].splitlines()
+        commands = [line for line in section if line.startswith('Exec=')]
+        if len(commands) != 1:
+            raise SystemExit(f'Preserving customized launcher at {path}')
+        command = commands[0]
+        try:
+            args = shlex.split(command[5:])
+        except ValueError:
+            raise SystemExit(f'Preserving customized launcher at {path}') from None
+        legacy = str(data / 'ziran/bootstrap/build/bin/zx')
+        if command == execute:
+            entry = old
+        elif (command == f'Exec={legacy} %f' or
+              (len(args) == 5 and args[:2] == ['env', f'ZIRAN_DESKTOP_ID={APP}'] and
+               Path(args[2]).name == 'ziran' and args[3:] == ['run', '%f'])):
+            previous = legacy if command == f'Exec={legacy} %f' else args[2]
+            entry = old.replace(command, execute, 1)
+            if f'TryExec={previous}' in section:
+                entry = entry.replace(f'TryExec={previous}\n', f'TryExec={binary}\n', 1)
+        else:
+            raise SystemExit(f'Preserving customized launcher at {path}')
+    return entry
 
 
 def linux(host):
@@ -42,25 +84,16 @@ def linux(host):
                 if sdk.is_file() and path.stat().st_size < 1024 and path.read_bytes() == sdk.read_bytes():
                     continue
             raise SystemExit(f'Unrelated command at {path}. Preserving it.')
+    apps = DATA / 'applications'
+    path = apps / (APP + '.desktop')
+    entry = runner_entry(path, binary, DATA)
     mime = DATA / 'mime'
     publish(mime / 'packages/ziran-zx.xml', (host / 'ziran-zx.xml').read_bytes())
     subprocess.run(['update-mime-database', mime], check=True)
     mascot(host / 'logo-capybara.png')
-    apps = DATA / 'applications'
-    escaped = str(binary).replace('%', '%%').replace('"', r'\"')
-    entry = f'''[Desktop Entry]
-Type=Application
-Name=ZX Runner
-Comment=Open a portable ZX program
-Exec="{escaped}" %f
-TryExec={binary}
-Terminal=false
-MimeType=application/x-ziran-bundle;
-Categories=Development;
-'''
     link(binary, host / 'zx-runner')
     link(alias, binary.name)
-    launcher(apps / (APP + '.desktop'), entry, APP, APP)
+    launcher(path, entry, APP, APP)
     subprocess.run(['update-desktop-database', apps], check=True)
     Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config").mkdir(parents=True, exist_ok=True)
     subprocess.run(['xdg-mime', 'default', APP + '.desktop', 'application/x-ziran-bundle'], check=True)

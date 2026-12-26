@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import time
+import tempfile
 from Xlib import Xatom, display
 
 root = Path(__file__).resolve().parent
@@ -57,12 +58,46 @@ if built:
     program = root / 'build/ziran-run'
     os.environ['ZIRAN_DESKTOP_ID'] = 'org.ziran_lang.zx'
 else:
-    for _ in range(2):
-        subprocess.run([sys.executable, root / 'install.py'], check=True)
+    from gi.repository import Gio, GLib
+    from PIL import Image
+    install = [sys.executable, root / 'install.py']
+    subprocess.run(install, check=True)
     program = home / '.local/bin/zx'
     entry = home / '.local/share/applications/org.ziran_lang.zx.desktop'
+    action = '[Desktop Action Custom]\nName=Custom\nIcon=other\nExec=other\n'
+    original = entry.read_text()
+    entry.write_text(original.replace('Icon=org.ziran_lang.zx\n', 'Name[fr]=Lecteur ZX\nActions=Custom;\n') + action)
+    subprocess.run(install, check=True)
+    repaired = entry.read_text()
+    assert repaired.endswith(action) and 'Name[fr]=Lecteur ZX\n' in repaired
+    custom = repaired.replace('Exec="', 'Exec=other "', 1)
+    entry.write_text(custom)
+    assert subprocess.run(install, capture_output=True).returncode != 0
+    assert entry.read_text() == custom
+    entry.write_text(repaired)
     subprocess.run(['desktop-file-validate', entry], check=True)
     assert subprocess.check_output(['xdg-mime', 'query', 'default', 'application/x-ziran-bundle'], text=True).strip() == entry.name
+    # Resolve and open the actual association, including a path with spaces.
+    sample = home / 'Hello World.zx'
+    sample.write_bytes(hello.read_bytes())
+    file = Gio.File.new_for_path(str(sample))
+    app = file.query_default_handler(None)
+    assert app.get_id() == entry.name and app.get_startup_wm_class() == entry.stem
+    assert app.get_string('Icon') == entry.stem
+    for group, icon in [('apps', entry.stem), ('mimetypes', 'application-x-ziran-bundle')]:
+        for size in (16, 22, 24, 32, 48, 64, 128, 256, 512):
+            with Image.open(home / f'.local/share/icons/hicolor/{size}x{size}/{group}/{icon}.png') as image:
+                assert image.size == (size, size) and image.getbbox()
+    with tempfile.TemporaryFile() as output:
+        children = []
+        assert app.launch_uris_as_manager_with_fds([file.get_uri()], None,
+            GLib.SpawnFlags.DO_NOT_REAP_CHILD, None, None,
+            lambda _app, pid, _data: children.append(pid), None, -1, output.fileno(), -1)
+        pid, = children
+        assert os.waitpid(pid, 0) == (pid, 0)
+        output.seek(0)
+        assert output.read().strip() == b'Hello World'
+    print('PASS desktop upgrade, app and MIME icons, GIO association and execution')
 for flags in ([[]] if built else [[], ['run']]):
     assert subprocess.check_output([program, *flags, hello], text=True).strip() == 'Hello World'
 subprocess.run([sys.executable, root / 'tests/console.py', program], check=True)
