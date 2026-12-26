@@ -4,8 +4,14 @@ import UniformTypeIdentifiers
 
 private let programType = UTType(exportedAs: "org.ziranlang.zx", conformingTo: .data)
 
-// A C stream may split a single UTF-8 character across multiple writes.
+private struct Response {
+    let output: String
+    var library: Data? = nil
+    var names: [String] = []
+}
+
 private final class Console {
+    // A C stream may split a single UTF-8 character across multiple writes.
     private var bytes = Data()
 
     private func append(_ source: UnsafePointer<CChar>, count: Int) {
@@ -15,23 +21,38 @@ private final class Console {
         if bytes.count > limit { bytes.removeFirst(bytes.count - limit) }
     }
 
-    func run(_ url: URL) throws -> String {
+    func read(_ url: URL) throws -> Data {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
-        let image = try Data(contentsOf: url)
+        return try Data(contentsOf: url)
+    }
+
+    func run(_ image: Data, name: String?, arguments: String) throws -> Response {
+        var json: UnsafeMutablePointer<CChar>?
+        defer { free(json) }
         guard !image.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
         var error = [CChar](repeating: 0, count: 1024)
         let capacity = error.count
         let ok = image.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
-            zx_run_console(buffer.bindMemory(to: UInt8.self).baseAddress, buffer.count,
+            zx_run_console(buffer.bindMemory(to: UInt8.self).baseAddress, buffer.count, 0, name, arguments, &json,
                 { context, source, count in
                     guard let context, let source else { return }
                     Unmanaged<Console>.fromOpaque(context).takeUnretainedValue().append(source, count: count)
                 }, Unmanaged.passUnretained(self).toOpaque(), &error, capacity)
         }
         var output = String(decoding: bytes, as: UTF8.self)
-        if ok == 0 { output += "\n" + String(cString: error) }
-        return output.isEmpty ? "Finished" : output
+        if ok == 0 { return Response(output: output + String(cString: error)) }
+        if let json {
+            let text = String(cString: json)
+            if ok == Int32(ZX_EXPORTS) {
+                let names = try JSONDecoder().decode([String].self, from: Data(text.utf8))
+                return Response(output: names.isEmpty ? "No exports" : "Choose an export and enter a JSON array.",
+                                library: image, names: names)
+            }
+            if !output.isEmpty && !output.hasSuffix("\n") { output += "\n" }
+            output += text
+        }
+        return Response(output: output.isEmpty ? "Finished" : output)
     }
 }
 
@@ -41,16 +62,31 @@ private struct ProgramWindow: View {
     @State private var pending: URL?
     @State private var output = "Open a trusted ZX console program."
 
-    private func run(_ url: URL) {
+    @State private var library: Data?
+    @State private var names: [String] = []
+    @State private var selected = ""
+    @State private var arguments = "[]"
+
+    private func run(_ url: URL? = nil) {
         guard !running else { return }
         running = true
-        output = url.lastPathComponent
+        let current = library, name = selected, input = arguments
         Task {
-            let result = await Task.detached(priority: .userInitiated) {
-                do { return try Console().run(url) }
-                catch { return error.localizedDescription }
+            let result = await Task.detached(priority: .userInitiated) { () -> Response in
+                let host = Console()
+                do {
+                    if let url { return try host.run(host.read(url), name: nil, arguments: "[]") }
+                    guard let current else { throw CocoaError(.fileReadUnknown) }
+                    return try host.run(current, name: name, arguments: input)
+                } catch { return Response(output: error.localizedDescription) }
             }.value
-            output = result
+            if url != nil {
+                library = result.library
+                names = result.names
+                selected = names.first ?? ""
+                arguments = "[]"
+            }
+            output = result.output
             running = false
         }
     }
@@ -59,6 +95,15 @@ private struct ProgramWindow: View {
         VStack(alignment: .leading) {
             Button("Open .zx") { selecting = true }
                 .keyboardShortcut("o").disabled(running)
+            if !names.isEmpty {
+                Group {
+                    Picker("Export", selection: $selected) {
+                        ForEach(names, id: \.self) { Text($0).tag($0) }
+                    }
+                    TextField("JSON arguments", text: $arguments).textFieldStyle(.roundedBorder)
+                    Button("Call") { run() }
+                }.disabled(running)
+            }
             ScrollView {
                 Text(output).font(.system(.body, design: .monospaced))
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)

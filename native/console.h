@@ -3,7 +3,12 @@
 #include <stddef.h>
 
 typedef void (*ZxOutput)(void *, const char *, size_t);
-/* Borrow the image for this call. Output arrives as arbitrary UTF-8 chunks. */
-int zx_run_console(const unsigned char *bytes, size_t length, ZxOutput write,
+
+enum { ZX_FAILED, ZX_FINISHED, ZX_EXPORTS };
+
+/* The caller frees *json. A library without a name returns ZX_EXPORTS.
+ * Borrow the image for this call. Output arrives as arbitrary UTF-8 chunks. */
+int zx_run_console(const unsigned char *bytes, size_t length, int list,
+                   const char *name, const char *arguments, char **json, ZxOutput write,
                    void *context, char *error, size_t capacity);
 #endif

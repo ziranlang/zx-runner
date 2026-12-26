@@ -1,5 +1,5 @@
 # Only the shared runtime and its locked modules are needed for native console hosts.
-REVISION := b8e2bf9c9c4227b9bef016713e1c58594091546b
+REVISION := 11c180929d0e5bcd980c0f626557bffce90b75d7
 RUNTIME ?= .deps/zx-runtime-$(REVISION)
 CC ?= cc
 CFLAGS ?= -O2
@@ -12,8 +12,8 @@ restore:
 	$(MAKE) -C $(RUNTIME) restore
 
 -include $(RUNTIME)/portable.mk
-ENGINE = $(addprefix $(RUNTIME)/,$(ZX_PORTABLE) src/zx/context.c)
-HEADERS = $(RUNTIME)/src/platform/posix/image.h $(wildcard $(RUNTIME)/src/zx/*.h $(RUNTIME)/src/zx/*.def $(RUNTIME)/.deps/spec/src/*.h) native/console.h
+ENGINE = $(addprefix $(RUNTIME)/,$(ZX_PORTABLE) src/zx/context.c modules/json/host.c)
+HEADERS = $(RUNTIME)/src/platform/launch_args.h $(RUNTIME)/src/platform/launch_json.h $(RUNTIME)/modules/json/host.h $(RUNTIME)/src/platform/posix/image.h $(wildcard $(RUNTIME)/src/zx/*.h $(RUNTIME)/src/zx/*.def $(RUNTIME)/.deps/spec/src/*.h) native/console.h
 $(RUNTIME)/src/zx/context.c:
 	@echo 'Run make restore first' >&2; exit 1
 
