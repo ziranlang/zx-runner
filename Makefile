@@ -30,9 +30,12 @@ apple-spec:
 apple: apple-spec
 	xcodegen generate --spec Runner.json
 
+ios install-ios: apple
+	bash apple/ios.sh $(if $(filter install-ios,$@),install,build)
+
 HOSTS := linux windows android web
 RESTORES := $(addprefix restore-,$(HOSTS)) restore-desktop restore-apple
-HOST_TARGETS := apple apple-spec display-test $(HOSTS) $(addprefix pack-,$(HOSTS)) $(RESTORES) restore-hosts
+HOST_TARGETS := apple apple-spec ios install-ios display-test $(HOSTS) $(addprefix pack-,$(HOSTS)) $(RESTORES) restore-hosts
 ifneq ($(filter $(HOST_TARGETS),$(MAKECMDGOALS)),)
 PROVIDERS := .deps/hosts-$(shell python3 -c 'from profile_data import ROOT, digest; print(digest(ROOT / "providers.json")[:16])' )-$(REVISION)$(if $(SDK),-local)
 endif

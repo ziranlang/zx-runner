@@ -28,7 +28,17 @@ Extract [macos.zip](hosts/macos.zip) and drag **ZX Runner.app** into Application
 
 Install [zx-runner.apk](hosts/zx-runner.apk) on ARMv7 or ARM64 and tap **Open .zx**. The document picker also works with providers that return a stream. The APK is a development build. Android supports console and Canvas programs with the included provider profile.
 
-## Web, macOS, iOS and other devices
+## iPhone and iPad
+
+For native installation, follow [the Apple setup](#native-macos-and-ios-apps) through `make restore-apple` on a Mac with Xcode 15+ and a configured Apple development account. Pair the device in Xcode, enable Developer Mode and use its UDID from Devices and Simulators. Use a bundle ID registered to your team.
+
+```sh
+make install-ios IOS_TEAM=YOUR_TEAM_ID IOS_DEVICE=YOUR_DEVICE_UDID IOS_BUNDLE_ID=YOUR_APP_ID
+```
+
+This allows Xcode to update provisioning, signs the app, installs it on the selected device and checks the installed app list. Open a trusted `.zx` file from Files. `make ios` checks an unsigned device build without installing anything.
+
+## Web and other devices
 
 Extract `hosts/web.zip` onto an HTTPS static server, or use `python3 install.py --web ./www` to unpack a versioned directory. Open `zx-runner.html`. For local use, run `python3 -m http.server --bind 127.0.0.1` in the extracted folder and open `http://127.0.0.1:8000/zx-runner.html`.
 

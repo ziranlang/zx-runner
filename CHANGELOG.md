@@ -3,7 +3,7 @@
 ## [Unreleased]
 - Keep the newest web file selection when reads finish out of order and update cached assets without interrupting running programs.
 - Preserve custom Linux launcher actions and translations on upgrade and leave unrelated launch commands untouched.
-- Open graphical programs in the bundled universal Mac app and the iOS source target using the shared ZX renderer.
+- Run graphical programs on Mac and iOS with the shared ZX renderer and install on a paired iPhone or iPad with `make install-ios`.
 - Build and package the Linux, Windows, Android and web runners from shared sources without an SDK checkout.
 - List and call library exports on desktop, in the standalone console and in the native iOS app.
 - Open ZX programs directly on Linux, Windows, Android and the web with installable, self-contained host packages.
