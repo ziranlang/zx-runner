@@ -40,3 +40,12 @@ linux-providers: $(filter %.so,$(RUNNER_LINUX))
 .PHONY: runner-driver-inputs
 runner-driver-inputs:
 	@python3 zx-runner/provider_inputs.py $(CLI_RUNNER_INPUTS) -- $(CC) -std=gnu11 -Isrc $(ZX_RUN_FLAGS) -pthread $(shell pkg-config --cflags libxml-2.0) -o /dev/null $(ZX_RUN_SRCS) $(ZX_POSIX_HOST)
+
+# The embedded host uses the same UI, layout and CSS as the desktop runner.
+RUNNER_UI = $(filter-out src/platform/posix/%,$(ZX_VIEW_CORE))
+RUNNER_ENGINE = $(ZX_PORTABLE) src/zx/context.c $(ZX_JSON_HOST)
+.PHONY: runner-display-test runner-apple-sources
+runner-apple-sources:
+	@printf '%s\n' $(RUNNER_ENGINE) $(RUNNER_UI) src/platform/gpu/scene.c src/platform/gpu/renderer.c
+runner-display-test:
+	$(CC) -std=gnu11 -O0 -ffunction-sections -fdata-sections -Wl,--gc-sections -DZX_PORTABLE -Isrc -Izx-runner/native -o $(BUILD_DIR)/display-test zx-runner/tests/display.c zx-runner/native/console.c zx-runner/native/display.c $(RUNNER_ENGINE) $(filter-out src/platform/posix/%,$(ZX_UI_HOST)) $(shell pkg-config --cflags --libs $(ZX_VIEW_PACKAGES) fontconfig xrandr xscrnsaver) -lm -lpthread -ldl

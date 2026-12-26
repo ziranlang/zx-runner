@@ -28,8 +28,11 @@ static ZxValue execute(ZxRuntime *runtime, ZxValue self, const ZxValue *args,
 
 int zx_run_console(const unsigned char *bytes, size_t length, int list,
                    const char *name, const char *arguments, char **json, ZxOutput write,
-                   void *context, char *error, size_t capacity) {
+                   void *context, ZxRuntime **display, char *error, size_t capacity) {
   *json = NULL;
+  if (display) {
+    *display = NULL;
+  }
   ZxRuntime *runtime = calloc(1, sizeof *runtime);
   if (!runtime) {
     snprintf(error, capacity, "Cannot allocate the ZX runtime");
@@ -37,6 +40,10 @@ int zx_run_console(const unsigned char *bytes, size_t length, int list,
   }
   int ok = zx_protected_load(runtime, bytes, length, error, capacity);
   if (ok) {
+    if (display && !list && !name && runtime->program.view >= 0) {
+      *display = runtime;
+      return ZX_DISPLAY;
+    }
     runtime->write = write;
     runtime->host = context;
     ZxValue result;

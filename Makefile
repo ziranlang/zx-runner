@@ -32,7 +32,7 @@ apple: apple-spec
 
 HOSTS := linux windows android web
 RESTORES := $(addprefix restore-,$(HOSTS)) restore-desktop
-HOST_TARGETS := $(HOSTS) $(addprefix pack-,$(HOSTS)) $(RESTORES) restore-hosts
+HOST_TARGETS := display-test $(HOSTS) $(addprefix pack-,$(HOSTS)) $(RESTORES) restore-hosts
 ifneq ($(filter $(HOST_TARGETS),$(MAKECMDGOALS)),)
 PROVIDERS := .deps/hosts-$(shell sha256sum providers.json | cut -c1-16)-$(REVISION)$(if $(SDK),-local)
 endif
@@ -47,3 +47,6 @@ linux pack-linux:
 	$(abspath build)/ziran-cache $(HOST_BUILD) $(if $(filter pack-linux,$@),runner-pack-linux,runner)
 windows pack-windows android pack-android web pack-web:
 	$(HOST_BUILD) runner-$@
+
+display-test:
+	$(HOST_BUILD) runner-display-test

@@ -38,7 +38,7 @@ private final class Console {
                 { context, source, count in
                     guard let context, let source else { return }
                     Unmanaged<Console>.fromOpaque(context).takeUnretainedValue().append(source, count: count)
-                }, Unmanaged.passUnretained(self).toOpaque(), &error, capacity)
+                }, Unmanaged.passUnretained(self).toOpaque(), nil, &error, capacity)
         }
         var output = String(decoding: bytes, as: UTF8.self)
         if ok == 0 { return Response(output: output + String(cString: error)) }

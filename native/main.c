@@ -17,7 +17,7 @@ int main(int argc, char **argv) {
   char error[1024];
   char *json;
   int ok = zx_run_console(bytes, size, launch.list, launch.name, launch.arguments,
-                          &json, NULL, NULL, error, sizeof error);
+                          &json, NULL, NULL, NULL, error, sizeof error);
   if (json) {
     puts(json);
     free(json);
