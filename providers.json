@@ -639,7 +639,7 @@
       "sparse": true
     },
     "ziran": {
-      "commit": "5ab0cddc3dbd66205c39db5b9ef692c04b75c422",
+      "commit": "274569a991aabcda081bbf4aff7599e8c14cabc6",
       "files": {
         "Makefile": "437f86dabc6e1a630eebedf2eaaadd609a391bef8597aa0c41247d5af9316cf9",
         "android/build-id.py": "10028c360797cbae93b780d6ffe14da383ca28ba2f4d6ad6f017a35a5691be53",
@@ -701,7 +701,7 @@
         "src/platform/environment.h": "0a4b7a79f5af129c872d02981be3b34d5827ce8f770ff3ca2b7e16c37d28f41f",
         "src/platform/files.c": "961f070b42d426b3b6ed3376786bf3cb726dd45f36da0044c9c3cc0f6f686f5c",
         "src/platform/files.h": "ce57946620a8fd110f8825af61f6acf561e9b3816261ffaf647901d56aea2be3",
-        "src/platform/gpu/controls.h": "8cea6c623ef65c6392ad158bbbf4a18f509477aec65121e98f9261861eeb777c",
+        "src/platform/gpu/controls.h": "24a1be8d8d74e733c9d0f1b8b2a4df50424427220d512ee226195a5e46767459",
         "src/platform/gpu/follow.h": "a8baa892919d84d17c0c069c32321c03a46ee5c0cd72b07c76f1984cce78bcaf",
         "src/platform/gpu/internal.h": "d072a3a352892cec9fe152e6f8f47a92680962a1622afcb38f0d373b1c32673a",
         "src/platform/gpu/jpeg.h": "11ebc497c27efa3b1f5ae9083843ba4c780cd2137de5d28a2cb2639ef5723299",
@@ -781,7 +781,7 @@
         "src/platform/windows/fonts.h": "20f0777f7c6d6171466f75a95b462f3a0e2bcb3c49a66bf5ece92b91b11c48c7",
         "src/platform/windows/gpu.c": "6d16a0d195a1c3e9f4c14efae79bc0d67c13bc8af7fb0730a7388333d3c7c873",
         "src/platform/windows/gpu.h": "ecdddcde365b2226e607710738cdadf8224b176dec969f1b720f28445cee77e2",
-        "src/platform/windows/gpu_capture.c": "72e4fc9c8252f5cd3583597394e7296538339ede8c455113b074aa0d31f80a03",
+        "src/platform/windows/gpu_capture.c": "e924d3763c3db19c0d6d9bf50e4517fd8d294f2917e3de18fafd0a1297a9b275",
         "src/platform/windows/gpu_capture.h": "ea236be0e2a7e37aa2b9ba228fac7e1237f74007a2b84002497a540d6e6381b4",
         "src/platform/windows/gpu_text.c": "6348d36af3768bf6675fd782b5ea7b24429f87cc7964e6d064754c60392258ca",
         "src/platform/windows/gpu_text.h": "4338c0df4155586cdd9e91431ebecac137770dbb426e9e1742c58f02caaa6aa1",
@@ -802,7 +802,7 @@
         "src/platform/x11/clipboard.h": "52567c8ab8c274d7c8534be7c66bcb126ab5901abfba0575a9a8105f43e934b8",
         "src/platform/x11/gpu.c": "65606909f7bad75b15d81e7dd219cfccde9eaa4a167aabd24b5bedc0e6ceca53",
         "src/platform/x11/gpu.h": "8ac21e2dd6119b5482c1409b85d1a32f594c1fdeb97b9dd2fa667b4a12dbb048",
-        "src/platform/x11/gpu_capture.c": "78b71c9e459ed886e3995f7b963a730b3749c92e1eff4a48a40a64a421a860ad",
+        "src/platform/x11/gpu_capture.c": "73fcf8c1a7527521bdeeaaf3264969ff2774f034c6e12fec7a71d832bbdf6b8f",
         "src/platform/x11/gpu_capture.h": "feeb52c106df9786a1433636c39bb044a400bad4ee3e02d9cdeaf81db855d110",
         "src/platform/x11/gpu_text.c": "3174867a47d83da2d5bcfed94561de4fb52425b22741c24f6e6d1e66a6692087",
         "src/platform/x11/gpu_text.h": "0de6219eed95753321a08cd69bed06830ab84c0cc20550a27f5c9c466f5a99b9",
