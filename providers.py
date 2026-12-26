@@ -7,9 +7,9 @@ import subprocess
 import sys
 import tempfile
 
-from provider_inputs import MOUNTS
+from profile_data import MOUNTS, ROOT, locked_inputs
 
-runner = Path(__file__).resolve().parent
+runner = ROOT
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('runtime', type=Path)
 parser.add_argument('destination', type=Path)
@@ -17,7 +17,7 @@ parser.add_argument('--sdk', type=Path, help='link the existing development sour
 args = parser.parse_args()
 runtime = args.runtime.resolve()
 destination = args.destination.resolve()
-lock = json.loads((runner / 'providers.json').read_text())
+lock = locked_inputs()
 if not args.sdk and runtime.name != 'zx-runtime-' + lock['runtime']:
     sys.exit('Regenerate providers.json for this runtime revision')
 if destination.parent != runner / '.deps' or not destination.name.startswith('hosts-'):
@@ -55,4 +55,7 @@ with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         target = root / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.symlink_to(link)
+    # Compiler include roots can be empty when a service uses only SDK sources.
+    for directory in lock['web']['linked']['includes']:
+        (root / directory).mkdir(parents=True, exist_ok=True)
     root.rename(destination)

@@ -1,15 +1,12 @@
 """Reuse the SDK compiler's Android service selection for the document runner."""
-import hashlib
-import json
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from profile_data import ROOT, digest, locked_inputs
+
 PROFILE = ROOT / 'providers.tsx'
-
-
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def record(sdk):
@@ -23,7 +20,7 @@ def record(sdk):
 
 
 def prepare(source, stage, edition):
-    locked = json.loads((ROOT / 'providers.json').read_text())['android']
+    locked = locked_inputs()['android']
     if edition != 'direct' or source.resolve() != PROFILE or digest(source) != locked['profile']:
         raise SystemExit('Rebuild this Android profile with the SDK and refresh providers.json')
     for name, data in locked['files'].items():

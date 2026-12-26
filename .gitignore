@@ -4,3 +4,4 @@ __pycache__/
 /Runner.json
 /Runner.xcodeproj/
 /modules/host/
+/node_modules/

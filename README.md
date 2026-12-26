@@ -36,7 +36,7 @@ Choose or drop a file. Browsers that support installed web apps can install the 
 
 ## Source and maintenance
 
-This repository owns the native driver, provider loader, POSIX host, host selection, installation, web document picker, Android activity and capabilities. The host packs are generated outputs. The [ZX runtime](https://git.waozi.xyz/ziran/zx-runtime), [specification](https://git.waozi.xyz/ziran/zx-spec), SDK renderer, provider modules and desktop icon publisher remain shared. The SDK pins this repository at `zx-runner`. Web source builds use a populated [Ziran SDK](https://git.waozi.xyz/ziran/ziran) checkout and the respective toolchains.
+This repository owns the native driver, provider loader, POSIX host, host selection, installation, web document picker, Android activity and capabilities. The host packs are generated outputs. The [ZX runtime](https://git.waozi.xyz/ziran/zx-runtime), [specification](https://git.waozi.xyz/ziran/zx-spec), SDK renderer, provider modules and desktop icon publisher remain shared. The SDK pins this repository at `zx-runner`. All host builds can use the pinned dependencies directly. The [Ziran SDK](https://git.waozi.xyz/ziran/ziran) also exposes these packaging commands.
 
 ```sh
 tools/native-env make runner-pack-linux
@@ -47,7 +47,7 @@ tools/native-env make runner-pack-android
 
 For the Linux integration test, run `python3 test_linux.py hello.zx counter.zx` on a private X display with a disposable HOME and ZX_TEST_HOME set to the same directory, isolated XDG paths, and python-xlib. The inputs are the SDK's `examples/hello-world/main.ts` and `examples/counter/main.tsx` compiled to ZX.
 
-### Independent desktop and Android builds
+### Independent desktop, Android and web builds
 
 On Linux x86-64, use Make, GCC, curl, Python 3.12+ and the development packages in the [Linux build job](.github/workflows/hosts.yml). From this repository run
 
@@ -68,7 +68,18 @@ make android
 
 The default APK in `build/zx-runner.apk` contains ARMv7 and ARM64 hosts. `make pack-android` updates `hosts/zx-runner.apk`. The build uses the SDK's shared Android packager and compiler-generated service selection in `providers.json`. A changed `providers.tsx` requires a new selection. The APK contains no guest program. Development builds use the local Android debug key.
 
-To refresh `providers.json` from a populated SDK with the Linux, Windows cross-compilation and Android tools installed, run `python3 zx-runner/provider_inputs.py` at its root. This records recipe inputs and transitive includes against committed revisions. For local development, pass `SDK=.. RUNTIME=../zx-runtime` to both Make invocations to link the existing sources in place. For the private display test above, pass `--built` before the two image paths to test the freshly linked executable.
+For the web runner, use Node 22.18+, Emscripten 6.0.6 and Pillow. Set `EMCC` to the Emscripten compiler if it is outside `PATH`. Run
+
+```sh
+npm install --no-save --no-package-lock esbuild@0.28.2
+make restore-web
+make pack-web
+node tests/web.mjs
+```
+
+The SDK compiler records the build-time capability image `web-profile.zx` and its service and native inputs. The shared web publisher consumes this image when compiling the host. User programs stay outside the archive.
+
+To refresh `providers.json` from a populated SDK with the Linux, Windows cross-compilation, Android and web tools installed, run `python3 zx-runner/provider_inputs.py` at its root. This records recipe inputs and transitive includes against committed revisions. For local development, pass `SDK=.. RUNTIME=../zx-runtime` to both Make invocations to link the existing sources in place. For the private display test above, pass `--built` before the two image paths to test the freshly linked executable.
 
 ### Independent console build
 

@@ -1,7 +1,7 @@
 # Changelog
 
 ## [Unreleased]
-- Build and package the Linux, Windows and Android runners from shared sources without an SDK checkout.
+- Build and package the Linux, Windows, Android and web runners from shared sources without an SDK checkout.
 - List and call library exports on desktop, in the standalone console and in the native iOS app.
 - Open ZX programs directly on Linux, Windows, Android and the web with installable, self-contained host packages.
 - Build the console runner directly from the shared runtime without the SDK.

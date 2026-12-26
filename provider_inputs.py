@@ -8,8 +8,8 @@ import subprocess
 import sys
 
 from android import profile
-
-MOUNTS = {'ziran': '.', 'ziran-compiler': 'src/compiler'}
+from profile_data import MOUNTS
+import web_build
 
 
 def dependencies(args, root=None):
@@ -64,11 +64,15 @@ def lock():
     compiler_rev = git(sdk, 'rev-parse', f'{revision}:src/compiler').decode().strip()
     files.extend('src/compiler/' + path for path in git(compiler, 'ls-tree', '-r', '--name-only',
                  compiler_rev, 'tools/android_crypto').decode().splitlines())
+    web = web_build.record(sdk, files)
+    files.extend(git(sdk, 'ls-tree', '-r', '--name-only', revision, 'src/platform/web',
+                     'src/zx/compiled.c', 'src/zx/wasm', 'src/zx/format.ts', 'src/zx/opcodes.ts', 'src/zx/reader.ts',
+                     'tools/web').decode().splitlines())
     runtime = git(sdk, 'rev-parse', f'{revision}:zx-runtime').decode().strip()
     shared = json.loads(git(sdk / 'zx-runtime', 'show', f'{runtime}:dependencies.json'))
     pins, links = {}, {}
-    for path in sorted(set(files)):
-        if path.startswith(('zx-runner/', 'zx-runtime/')):
+    for path in sorted(set(map(os.path.normpath, files))):
+        if path.startswith(('zx-runner/', 'zx-runtime/', 'spec/zx-spec/')):
             continue
         if (sdk / path).is_symlink():
             links[path] = git(sdk, 'show', f'{revision}:{path}').decode()
@@ -96,7 +100,7 @@ def lock():
         if name in MOUNTS or len(pin['files']) <= 8:
             pin['sparse'] = True
     Path(__file__).with_name('providers.json').write_text(json.dumps(
-        {'runtime': runtime, 'modules': pins, 'links': links, 'android': android}, sort_keys=True, indent=2) + '\n')
+        {'runtime': runtime, 'modules': pins, 'links': links, 'android': android, 'web': web}, sort_keys=True, indent=2) + '\n')
 
 
 if __name__ == '__main__':

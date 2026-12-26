@@ -30,7 +30,7 @@ apple-spec: $(ENGINE)
 apple: apple-spec
 	xcodegen generate --spec Runner.json
 
-HOSTS := linux windows android
+HOSTS := linux windows android web
 RESTORES := $(addprefix restore-,$(HOSTS)) restore-desktop
 HOST_TARGETS := $(HOSTS) $(addprefix pack-,$(HOSTS)) $(RESTORES) restore-hosts
 ifneq ($(filter $(HOST_TARGETS),$(MAKECMDGOALS)),)
@@ -45,5 +45,5 @@ HOST_BUILD = $(MAKE) -C $(PROVIDERS) FRONTEND_MAKEFILES= RUNNER_STANDALONE=1 BUI
 linux pack-linux:
 	$(HOST_BUILD) $(abspath build)/ziran-cache
 	$(abspath build)/ziran-cache $(HOST_BUILD) $(if $(filter pack-linux,$@),runner-pack-linux,runner)
-windows pack-windows android pack-android:
+windows pack-windows android pack-android web pack-web:
 	$(HOST_BUILD) runner-$@
