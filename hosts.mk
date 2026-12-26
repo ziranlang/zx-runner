@@ -19,3 +19,9 @@ runner-pack-web: runner-web
 	python3 zx-runner/pack.py web $(BUILD_DIR)/zx-runner.html $(BUILD_DIR)/zx-runner.js $(BUILD_DIR)/zx-runner-guest.js $(BUILD_DIR)/zx-runner-native-module.mjs $(BUILD_DIR)/zx-runner.wasm site/assets/logo-capybara.png
 runner-pack-android: runner-android
 	python3 zx-runner/pack.py android $(BUILD_DIR)/zx-runner.apk
+
+.PHONY: linux-providers
+linux-providers: $(filter %.so,$(RUNNER_LINUX))
+ifneq ($(filter linux-providers,$(MAKECMDGOALS)),)
+$(filter %.so,$(RUNNER_LINUX)): $(wildcard zx-runner/providers.json)
+endif

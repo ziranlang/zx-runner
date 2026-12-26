@@ -31,21 +31,20 @@ apple: apple-spec
 	xcodegen generate --spec Runner.json
 
 include desktop.mk
-HOST ?= modules/host
+ifneq ($(filter linux restore-linux build/ziran-run,$(MAKECMDGOALS)),)
+PROVIDERS := .deps/linux-$(shell sha256sum providers.json | cut -c1-16)-$(REVISION)$(if $(SDK),-local)
+endif
+HOST = $(PROVIDERS)/modules/host
 LINUX_SOURCES = $(ZX_DRIVER) $(ZX_PROVIDER_LOADER) $(ZX_DESKTOP) $(ZX_POSIX_HOST) $(ENGINE) $(addprefix $(HOST)/,$(ZX_HOST_SERVICES))
 LINUX_HEADERS = $(HEADERS) $(wildcard src/zx/*.h src/platform/*.h src/platform/posix/*.h $(HOST)/*.h)
 LINUX_FLAGS = -std=gnu11 -DZIRAN_POSIX_RUNNER -pthread -Isrc -Isrc/zx -I$(HOST) -I$(RUNTIME)/src -I$(RUNTIME)/src/zx -I$(RUNTIME)/src/platform -I$(RUNTIME)/src/platform/posix -I$(RUNTIME)/.deps/spec/src
 .PHONY: linux restore-linux
-restore-linux: restore
-	python3 $(RUNTIME)/restore.py --manifest host.json
+restore-linux: $(if $(SDK),,restore)
+	python3 providers.py $(RUNTIME) $(PROVIDERS) $(if $(SDK),--sdk $(SDK))
 
-linux: build/ziran-run build/linux-providers.stamp
+linux: build/ziran-run
+	$(MAKE) -C $(PROVIDERS) FRONTEND_MAKEFILES= BUILD_DIR=$(abspath build) linux-providers
 
-build/ziran-run: $(LINUX_SOURCES) $(LINUX_HEADERS) Makefile desktop.mk
+build/ziran-run: $(LINUX_SOURCES) $(LINUX_HEADERS) Makefile desktop.mk providers.json
 	mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LINUX_FLAGS) $(LINUX_SOURCES) $(LDFLAGS) -Wl,--export-dynamic -ldl -lm -o $@
-
-build/linux-providers.stamp: hosts/linux-x86_64.zip
-	mkdir -p build
-	python3 -c 'import zipfile; z=zipfile.ZipFile("$<"); z.extractall("build", [n for n in z.namelist() if n.endswith(".so")])'
-	touch $@

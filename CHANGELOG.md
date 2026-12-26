@@ -1,7 +1,7 @@
 # Changelog
 
 ## [Unreleased]
-- Build the Linux graphical runner without an SDK checkout using the bundled renderer and providers.
+- Build the Linux graphical runner and all its shared providers from source without an SDK checkout.
 - List and call library exports in the standalone console and native Mac and iOS apps.
 - Open ZX programs directly on Linux, Windows, Android and the web with installable, self-contained host packages.
 - Build the console runner directly from the shared runtime without the SDK.

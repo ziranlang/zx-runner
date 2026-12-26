@@ -49,7 +49,7 @@ For the Linux integration test, run `python3 test_linux.py hello.zx counter.zx` 
 
 ### Independent Linux graphical runner
 
-On Linux x86-64, use Make, GCC, curl, Python 3.12+ and the runtime libraries listed above. From this repository run
+On Linux x86-64, use Make, GCC, curl, Python 3.12+ and the development packages in the [Linux build job](.github/workflows/hosts.yml). From this repository run
 
 ```sh
 make restore-linux
@@ -57,7 +57,7 @@ make linux
 build/ziran-run tests/counter.zx
 ```
 
-The first step verifies and restores the shared engine and host modules. The second compiles the driver, VM, application registry, timers and native loader here. It extracts only the shared libraries from the Linux pack. Those include the prebuilt X11 renderer and device providers. Rebuilding the providers themselves still uses the SDK. The SDK mounts this same driver source and shares `desktop.mk` with this build. For the private display test above, pass `--built` before the two image paths to test the freshly linked executable.
+The first step downloads pinned public sources and verifies their hashes. The second compiles the driver, VM, X11 renderer and device providers from source using the shared build rules. It needs neither a local SDK checkout nor the packaged host. To refresh `providers.json` from a populated SDK, run `python3 zx-runner/provider_inputs.py` at its root. This records recipe inputs and transitive includes against committed revisions. For local development, pass `SDK=.. RUNTIME=../zx-runtime` to both Make invocations to link the existing sources in place. For the private display test above, pass `--built` before the two image paths to test the freshly linked executable.
 
 ### Independent console build
 
