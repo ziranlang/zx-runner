@@ -9,18 +9,23 @@ from Xlib import Xatom, display
 root = Path(__file__).resolve().parent
 home = Path.home()
 assert os.environ.get('ZX_TEST_HOME') == str(home)
-for _ in range(2):
-    subprocess.run([sys.executable, root / 'install.py'], check=True)
-program = home / '.local/bin/zx'
-hello, view = map(Path, sys.argv[1:])
-for flags in [[], ['run']]:
+built = sys.argv[1:2] == ['--built']
+hello, view = map(Path, sys.argv[2:] if built else sys.argv[1:])
+if built:
+    program = root / 'build/ziran-run'
+    os.environ['ZIRAN_DESKTOP_ID'] = 'org.ziran_lang.zx'
+else:
+    for _ in range(2):
+        subprocess.run([sys.executable, root / 'install.py'], check=True)
+    program = home / '.local/bin/zx'
+    entry = home / '.local/share/applications/org.ziran_lang.zx.desktop'
+    subprocess.run(['desktop-file-validate', entry], check=True)
+    assert subprocess.check_output(['xdg-mime', 'query', 'default', 'application/x-ziran-bundle'], text=True).strip() == entry.name
+for flags in ([[]] if built else [[], ['run']]):
     assert subprocess.check_output([program, *flags, hello], text=True).strip() == 'Hello World'
 bad = home / 'truncated.zx'
 bad.write_bytes(hello.read_bytes()[:10])
 assert subprocess.run([program, bad], stderr=subprocess.PIPE).returncode != 0
-entry = home / '.local/share/applications/org.ziran_lang.zx.desktop'
-subprocess.run(['desktop-file-validate', entry], check=True)
-assert subprocess.check_output(['xdg-mime', 'query', 'default', 'application/x-ziran-bundle'], text=True).strip() == entry.name
 screen = display.Display()
 child = subprocess.Popen([program, view])
 try:
@@ -34,7 +39,7 @@ try:
                 assert tuple(data[:2]) == (size, size) and any(data[2:2+size*size])
                 data = data[2+size*size:]
             assert not data
-            print('Console, malformed image, MIME handler, UI class and icon sizes passed')
+            print(program, 'passed console, UI class and icon sizes')
             sys.exit(0)
         time.sleep(.1)
     raise TimeoutError('No ZX window')

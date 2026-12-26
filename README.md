@@ -36,7 +36,7 @@ Choose or drop a file. Browsers that support installed web apps can install the 
 
 ## Source and maintenance
 
-This repository owns the host selection, installation, web document picker, Android activity and capabilities. The host packs are generated outputs. The [ZX runtime](https://git.waozi.xyz/ziran/zx-runtime), [specification](https://git.waozi.xyz/ziran/zx-spec), SDK renderer, provider modules and desktop icon publisher remain shared. The SDK pins this repository at `zx-runner`. Rebuilding host packs from source uses a populated [Ziran SDK](https://git.waozi.xyz/ziran/ziran) checkout and the respective toolchains.
+This repository owns the native driver, provider loader, POSIX host, host selection, installation, web document picker, Android activity and capabilities. The host packs are generated outputs. The [ZX runtime](https://git.waozi.xyz/ziran/zx-runtime), [specification](https://git.waozi.xyz/ziran/zx-spec), SDK renderer, provider modules and desktop icon publisher remain shared. The SDK pins this repository at `zx-runner`. Rebuilding host packs from source uses a populated [Ziran SDK](https://git.waozi.xyz/ziran/ziran) checkout and the respective toolchains.
 
 ```sh
 tools/native-env make runner-pack-linux
@@ -46,6 +46,18 @@ tools/native-env make runner-pack-android
 ```
 
 For the Linux integration test, run `python3 test_linux.py hello.zx counter.zx` on a private X display with a disposable HOME and ZX_TEST_HOME set to the same directory, isolated XDG paths, and python-xlib. The inputs are the SDK's `examples/hello-world/main.ts` and `examples/counter/main.tsx` compiled to ZX.
+
+### Independent Linux graphical runner
+
+On Linux x86-64, use Make, GCC, curl, Python 3.12+ and the runtime libraries listed above. From this repository run
+
+```sh
+make restore-linux
+make linux
+build/ziran-run tests/counter.zx
+```
+
+The first step verifies and restores the shared engine and host modules. The second compiles the driver, VM, application registry, timers and native loader here. It extracts only the shared libraries from the Linux pack. Those include the prebuilt X11 renderer and device providers. Rebuilding the providers themselves still uses the SDK. The SDK mounts this same driver source and shares `desktop.mk` with this build. For the private display test above, pass `--built` before the two image paths to test the freshly linked executable.
 
 ### Independent console build
 
