@@ -30,17 +30,20 @@ apple-spec: $(ENGINE)
 apple: apple-spec
 	xcodegen generate --spec Runner.json
 
-ifneq ($(filter linux windows pack-linux pack-windows restore-linux restore-windows restore-desktop,$(MAKECMDGOALS)),)
-PROVIDERS := .deps/desktop-$(shell sha256sum providers.json | cut -c1-16)-$(REVISION)$(if $(SDK),-local)
+HOSTS := linux windows android
+RESTORES := $(addprefix restore-,$(HOSTS)) restore-desktop
+HOST_TARGETS := $(HOSTS) $(addprefix pack-,$(HOSTS)) $(RESTORES) restore-hosts
+ifneq ($(filter $(HOST_TARGETS),$(MAKECMDGOALS)),)
+PROVIDERS := .deps/hosts-$(shell sha256sum providers.json | cut -c1-16)-$(REVISION)$(if $(SDK),-local)
 endif
-.PHONY: linux windows pack-linux pack-windows restore-linux restore-windows restore-desktop
-restore-linux restore-windows: restore-desktop
-restore-desktop: $(if $(SDK),,restore)
+.PHONY: $(HOST_TARGETS)
+$(RESTORES): restore-hosts
+restore-hosts: $(if $(SDK),,restore)
 	python3 providers.py $(RUNTIME) $(PROVIDERS) $(if $(SDK),--sdk $(SDK))
 
-DESKTOP_BUILD = $(MAKE) -C $(PROVIDERS) FRONTEND_MAKEFILES= RUNNER_STANDALONE=1 BUILD_DIR=$(abspath build)
+HOST_BUILD = $(MAKE) -C $(PROVIDERS) FRONTEND_MAKEFILES= RUNNER_STANDALONE=1 BUILD_DIR=$(abspath build)
 linux pack-linux:
-	$(DESKTOP_BUILD) $(abspath build)/ziran-cache
-	$(abspath build)/ziran-cache $(DESKTOP_BUILD) $(if $(filter pack-linux,$@),runner-pack-linux,runner)
-windows pack-windows:
-	$(DESKTOP_BUILD) runner-$(if $(filter pack-windows,$@),pack-)windows
+	$(HOST_BUILD) $(abspath build)/ziran-cache
+	$(abspath build)/ziran-cache $(HOST_BUILD) $(if $(filter pack-linux,$@),runner-pack-linux,runner)
+windows pack-windows android pack-android:
+	$(HOST_BUILD) runner-$@

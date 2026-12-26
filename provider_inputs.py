@@ -7,19 +7,21 @@ import shlex
 import subprocess
 import sys
 
+from android import profile
+
 MOUNTS = {'ziran': '.', 'ziran-compiler': 'src/compiler'}
 
 
-def dependencies(args):
+def dependencies(args, root=None):
     split = args.index('--')
     command = args[split + 1:]
     output = command.index('-o')
     del command[output:output + 2]
-    result = subprocess.check_output([*command, '-MM', '-MT', 'provider'], text=True)
+    result = subprocess.check_output([*command, '-MM', '-MT', 'provider'], text=True, cwd=root)
     for path in args[:split] + shlex.split(result.replace('\\\n', ' ')):
         path = os.path.normpath(path)
         if path != 'provider:' and not os.path.isabs(path) and not path.startswith('build/'):
-            print(path)
+            yield path
 
 
 def git(root, *args):
@@ -43,6 +45,25 @@ def lock():
                   'src/compiler/driver/cache_retention.h'])
     files.extend(str(path.relative_to(sdk)) for path in (sdk / 'tools/windows').iterdir()
                  if path.is_file())
+    subprocess.run(['tools/native-env', 'make', '-s', '-j1', 'runner-android'],
+                   cwd=sdk, check=True)
+    android = profile.record(sdk)
+    services = android['files']['services.sources'].splitlines()
+    files.extend(services)
+    # Lua's source-to-image service imports the shared compiler headers.
+    units = [path for path in services if path.startswith('src/compiler/')]
+    if units:
+        files.extend(dependencies(['--', 'cc', '-std=gnu11', '-Isrc', '-o', '/dev/null', *units], sdk))
+    files.extend(android['files']['services.java'].splitlines())
+    files.extend(git(sdk, 'ls-tree', '-r', '--name-only', revision, 'android/java',
+                     'android/res', 'src/platform/android').decode().splitlines())
+    files.extend(['android/build.sh', 'android/build-id.py', 'android/packages.sh',
+                  'android/permissions.py', 'android/sqlite_config.h', 'tools/android-object-key.py',
+                  'src/compiler/tools/icons.c', 'ziran'])
+    compiler = sdk / 'src/compiler'
+    compiler_rev = git(sdk, 'rev-parse', f'{revision}:src/compiler').decode().strip()
+    files.extend('src/compiler/' + path for path in git(compiler, 'ls-tree', '-r', '--name-only',
+                 compiler_rev, 'tools/android_crypto').decode().splitlines())
     runtime = git(sdk, 'rev-parse', f'{revision}:zx-runtime').decode().strip()
     shared = json.loads(git(sdk / 'zx-runtime', 'show', f'{runtime}:dependencies.json'))
     pins, links = {}, {}
@@ -75,11 +96,11 @@ def lock():
         if name in MOUNTS or len(pin['files']) <= 8:
             pin['sparse'] = True
     Path(__file__).with_name('providers.json').write_text(json.dumps(
-        {'runtime': runtime, 'modules': pins, 'links': links}, sort_keys=True, indent=2) + '\n')
+        {'runtime': runtime, 'modules': pins, 'links': links, 'android': android}, sort_keys=True, indent=2) + '\n')
 
 
 if __name__ == '__main__':
     if len(sys.argv) > 1:
-        dependencies(sys.argv[1:])
+        print(*dependencies(sys.argv[1:]), sep='\n')
     else:
         lock()

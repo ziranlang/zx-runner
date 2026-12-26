@@ -36,7 +36,7 @@ Choose or drop a file. Browsers that support installed web apps can install the 
 
 ## Source and maintenance
 
-This repository owns the native driver, provider loader, POSIX host, host selection, installation, web document picker, Android activity and capabilities. The host packs are generated outputs. The [ZX runtime](https://git.waozi.xyz/ziran/zx-runtime), [specification](https://git.waozi.xyz/ziran/zx-spec), SDK renderer, provider modules and desktop icon publisher remain shared. The SDK pins this repository at `zx-runner`. Web and Android source builds use a populated [Ziran SDK](https://git.waozi.xyz/ziran/ziran) checkout and the respective toolchains.
+This repository owns the native driver, provider loader, POSIX host, host selection, installation, web document picker, Android activity and capabilities. The host packs are generated outputs. The [ZX runtime](https://git.waozi.xyz/ziran/zx-runtime), [specification](https://git.waozi.xyz/ziran/zx-spec), SDK renderer, provider modules and desktop icon publisher remain shared. The SDK pins this repository at `zx-runner`. Web source builds use a populated [Ziran SDK](https://git.waozi.xyz/ziran/ziran) checkout and the respective toolchains.
 
 ```sh
 tools/native-env make runner-pack-linux
@@ -47,19 +47,28 @@ tools/native-env make runner-pack-android
 
 For the Linux integration test, run `python3 test_linux.py hello.zx counter.zx` on a private X display with a disposable HOME and ZX_TEST_HOME set to the same directory, isolated XDG paths, and python-xlib. The inputs are the SDK's `examples/hello-world/main.ts` and `examples/counter/main.tsx` compiled to ZX.
 
-### Independent desktop builds
+### Independent desktop and Android builds
 
 On Linux x86-64, use Make, GCC, curl, Python 3.12+ and the development packages in the [Linux build job](.github/workflows/hosts.yml). From this repository run
 
 ```sh
-make restore-desktop
+make restore-hosts
 make linux
 build/ziran-run tests/counter.zx
 ```
 
 The first step downloads pinned public sources and verifies their hashes. The second compiles the driver, VM, X11 renderer and device providers from source using the shared build rules. It needs neither a local SDK checkout nor the packaged host. For Windows x64 on the same Linux build machine, install the MinGW-w64 x86-64 GCC and binutils packages and unzip. Run `make windows` after the same restore. This produces `build/ziran-run.exe` with the pinned DLLs and licenses. Use `make pack-linux` or `make pack-windows` with Pillow installed to regenerate the corresponding archive in `hosts/`.
 
-To refresh `providers.json` from a populated SDK, run `python3 zx-runner/provider_inputs.py` at its root. This records recipe inputs and transitive includes against committed revisions. For local development, pass `SDK=.. RUNTIME=../zx-runtime` to both Make invocations to link the existing sources in place. For the private display test above, pass `--built` before the two image paths to test the freshly linked executable.
+For Android, use a Linux x86-64 machine with JDK 17, Android SDK platform 35 or newer, Android build tools, NDK 28.2, libpng development files, pkg-config, zip and unzip. Set `ANDROID_SDK_ROOT` and `ANDROID_NDK_HOME`, then run
+
+```sh
+make restore-android
+make android
+```
+
+The default APK in `build/zx-runner.apk` contains ARMv7 and ARM64 hosts. `make pack-android` updates `hosts/zx-runner.apk`. The build uses the SDK's shared Android packager and compiler-generated service selection in `providers.json`. A changed `providers.tsx` requires a new selection. The APK contains no guest program. Development builds use the local Android debug key.
+
+To refresh `providers.json` from a populated SDK with the Linux, Windows cross-compilation and Android tools installed, run `python3 zx-runner/provider_inputs.py` at its root. This records recipe inputs and transitive includes against committed revisions. For local development, pass `SDK=.. RUNTIME=../zx-runtime` to both Make invocations to link the existing sources in place. For the private display test above, pass `--built` before the two image paths to test the freshly linked executable.
 
 ### Independent console build
 
