@@ -1,13 +1,15 @@
-"""Generate both native application targets from the runtime's portable.mk list."""
-from io import BytesIO
+"""Generate both native application targets from the locked shared renderer and runtime."""
 import json
 from pathlib import Path
 import plistlib
 import sys
-from zipfile import ZipFile
 from PIL import Image
 
-runtime, *engine = sys.argv[1:]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from profile_data import locked_inputs
+
+runtime = sys.argv[1]
+engine = [str(Path(runtime) / path) for path in locked_inputs()['apple']]
 if not engine or not all(Path(path).is_file() for path in engine):
     sys.exit('Restore the shared runtime before generating the Apple project')
 output = Path('build')
@@ -17,8 +19,7 @@ icons.mkdir(parents=True, exist_ok=True)
 info = {'version': 1, 'author': 'xcode'}
 (assets / 'Contents.json').write_text(json.dumps({'info': info}))
 images = []
-with ZipFile('hosts/linux-x86_64.zip') as pack:
-    logo = Image.open(BytesIO(pack.read('logo-capybara.png'))).convert('RGBA')
+logo = Image.open(Path(runtime) / 'site/assets/logo-capybara.png').convert('RGBA')
 for size in (16, 32, 128, 256, 512):
     for scale in (1, 2):
         pixels = size * scale
@@ -48,13 +49,27 @@ for platform, version in [('macOS', '13.0'), ('iOS', '16.0')]:
     extra = dict(UILaunchScreen={}, LSSupportsOpeningDocumentsInPlace=True) if platform == 'iOS' else {}
     plist.write_bytes(plistlib.dumps(dict(metadata, **extra)))
     settings = dict(PRODUCT_BUNDLE_IDENTIFIER='org.ziranlang.runner', PRODUCT_NAME='ZX Runner',
-                    INFOPLIST_FILE=str(plist), SWIFT_OBJC_BRIDGING_HEADER='native/console.h',
-                    SWIFT_VERSION='5.0', GCC_C_LANGUAGE_STANDARD='c11',
-                    GCC_PREPROCESSOR_DEFINITIONS='$(inherited) ZX_PORTABLE=1 _DARWIN_C_SOURCE=1',
-                    HEADER_SEARCH_PATHS=[runtime + '/src', runtime + '/.deps/spec/src'],
+                    INFOPLIST_FILE=str(plist), SWIFT_OBJC_BRIDGING_HEADER='apple/Surface.h',
+                    SWIFT_VERSION='5.0', GCC_C_LANGUAGE_STANDARD='gnu11', USE_HEADERMAP='NO',
+                    CLANG_ENABLE_OBJC_ARC='YES',
+                    GCC_PREPROCESSOR_DEFINITIONS='$(inherited) ZX_PORTABLE=1 ZX_EMBEDDED_VIEW=1 _DARWIN_C_SOURCE=1 GL_SILENCE_DEPRECATION=1 GLES_SILENCE_DEPRECATION=1',
+                    HEADER_SEARCH_PATHS=[runtime + '/src', runtime + '/spec/zx-spec/src', 'native'],
                     ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon')
+    frameworks = ['Accelerate', 'CoreText', 'ImageIO', 'CoreGraphics']
+    frameworks += ['OpenGL'] if platform == 'macOS' else ['OpenGLES', 'GLKit']
     targets['Runner-' + platform] = dict(type='application', platform=platform,
         deploymentTarget=version, settings=settings,
-        sources=[dict(path=p) for p in ['apple/Runner.swift', 'native/console.c', str(assets), *engine]],
+        dependencies=[dict(sdk=name + '.framework') for name in frameworks],
+        sources=[dict(path=p) for p in ['apple/Runner.swift', 'apple/Surface.m', 'apple/Paint.m',
+                                        'native/console.c', 'native/display.c', str(assets), *engine]],
         scheme=dict(gatherCoverageData=False))
+# Exercise the shared document test without starting NSApplication or creating a window.
+mac = targets['Runner-macOS']
+targets['DisplayTest'] = dict(type='tool', platform='macOS', deploymentTarget=mac['deploymentTarget'],
+    settings={k: v for k, v in mac['settings'].items() if k in (
+        'GCC_C_LANGUAGE_STANDARD', 'USE_HEADERMAP', 'CLANG_ENABLE_OBJC_ARC',
+        'GCC_PREPROCESSOR_DEFINITIONS', 'HEADER_SEARCH_PATHS')},
+    dependencies=[*mac['dependencies'], dict(sdk='AppKit.framework')],
+    sources=[dict(path='tests/display.c'), *[s for s in mac['sources'] if s['path'].endswith(('.m', '.c'))]],
+    scheme=dict(gatherCoverageData=False))
 Path('Runner.json').write_text(json.dumps(dict(name='Runner', targets=targets), indent=2))

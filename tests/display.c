@@ -5,6 +5,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#ifdef __APPLE__
+#include "platform/gpu/scene.h"
+extern GpuCapture zx_apple_paint(void);
+#endif
+
 static char error[1024];
 
 static void send_event(ZxRuntime *runtime, int kind, int x, int y) {
@@ -33,6 +38,10 @@ int main(int argc, char **argv) {
     ZxRuntime *runtime;
     assert(zx_run_console(image, size, 0, NULL, NULL, &json, NULL, NULL, &runtime,
                           error, sizeof error) == ZX_DISPLAY);
+#ifdef __APPLE__
+    GpuCapture paint = zx_apple_paint();
+    paint.scale = 2;
+#endif
     send_event(runtime, ZX_OPEN, 320, 240);
     App *scene = &zx_ui.bundle->scene;
     assert(contains(scene, "0"));
@@ -45,6 +54,11 @@ int main(int argc, char **argv) {
     send_event(runtime, ZX_TAP, x, y);
     send_event(runtime, ZX_FRAME, 0, 0);
     assert(contains(scene, "1"));
+#ifdef __APPLE__
+    GpuScene *frame = gpu_scene_capture(scene, &paint, error, sizeof error);
+    assert(frame && gpu_scene_vertex_count(frame) > 0);
+    gpu_scene_destroy(frame);
+#endif
     zx_display_dispose(runtime);
   }
   munmap(image, size);

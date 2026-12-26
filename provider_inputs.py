@@ -64,6 +64,11 @@ def lock():
     compiler_rev = git(sdk, 'rev-parse', f'{revision}:src/compiler').decode().strip()
     files.extend('src/compiler/' + path for path in git(compiler, 'ls-tree', '-r', '--name-only',
                  compiler_rev, 'tools/android_crypto').decode().splitlines())
+    apple = subprocess.check_output([
+        'tools/native-env', 'make', '-s', '--no-print-directory', '-j1',
+        'FRONTEND_MAKEFILES=', 'runner-apple-sources'], cwd=sdk, text=True).splitlines()
+    files.extend(apple)
+    files.extend(['src/platform/gpu/controls.h', 'src/ui/image_draw.h'])
     web = web_build.record(sdk, files)
     files.extend(git(sdk, 'ls-tree', '-r', '--name-only', revision, 'src/platform/web',
                      'src/zx/compiled.c', 'src/zx/wasm', 'src/zx/format.ts', 'src/zx/opcodes.ts', 'src/zx/reader.ts',
@@ -100,7 +105,7 @@ def lock():
         if name in MOUNTS or len(pin['files']) <= 8:
             pin['sparse'] = True
     Path(__file__).with_name('providers.json').write_text(json.dumps(
-        {'runtime': runtime, 'modules': pins, 'links': links, 'android': android, 'web': web}, sort_keys=True, indent=2) + '\n')
+        {'runtime': runtime, 'modules': pins, 'links': links, 'android': android, 'web': web, 'apple': apple}, sort_keys=True, indent=2) + '\n')
 
 
 if __name__ == '__main__':

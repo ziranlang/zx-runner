@@ -6,6 +6,7 @@ private let programType = UTType(exportedAs: "org.ziranlang.zx", conformingTo: .
 
 private struct Response {
     let output: String
+    var document: ZXDocument? = nil
     var library: Data? = nil
     var names: [String] = []
 }
@@ -33,13 +34,14 @@ private final class Console {
         guard !image.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
         var error = [CChar](repeating: 0, count: 1024)
         let capacity = error.count
-        let ok = image.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
-            zx_run_console(buffer.bindMemory(to: UInt8.self).baseAddress, buffer.count, 0, name, arguments, &json,
+        let owner = image as NSData
+        var runtime: OpaquePointer?
+        let ok = zx_run_console(owner.bytes.assumingMemoryBound(to: UInt8.self), owner.length, 0, name, arguments, &json,
                 { context, source, count in
                     guard let context, let source else { return }
                     Unmanaged<Console>.fromOpaque(context).takeUnretainedValue().append(source, count: count)
-                }, Unmanaged.passUnretained(self).toOpaque(), nil, &error, capacity)
-        }
+                }, Unmanaged.passUnretained(self).toOpaque(), &runtime, &error, capacity)
+        if let runtime { return Response(output: "", document: ZXDocument(runtime: runtime, image: owner)) }
         var output = String(decoding: bytes, as: UTF8.self)
         if ok == 0 { return Response(output: output + String(cString: error)) }
         if let json {
@@ -56,11 +58,36 @@ private final class Console {
     }
 }
 
+#if os(macOS)
+private typealias SurfaceAdapter = NSViewRepresentable
+#else
+private typealias SurfaceAdapter = UIViewRepresentable
+#endif
+
+private struct DisplayView: SurfaceAdapter {
+    let document: ZXDocument
+    let failed: (String) -> Void
+    private func update(_ view: ZXSurface) {
+        view.failure = failed
+        view.document = document
+    }
+#if os(macOS)
+    func makeNSView(context: Context) -> ZXSurface { ZXMakeSurface() }
+    func updateNSView(_ view: ZXSurface, context: Context) { update(view) }
+    static func dismantleNSView(_ view: ZXSurface, coordinator: ()) { view.document = nil }
+#else
+    func makeUIView(context: Context) -> ZXSurface { ZXMakeSurface() }
+    func updateUIView(_ view: ZXSurface, context: Context) { update(view) }
+    static func dismantleUIView(_ view: ZXSurface, coordinator: ()) { view.document = nil }
+#endif
+}
+
 private struct ProgramWindow: View {
+    @State private var document: ZXDocument?
     @State private var selecting = false
     @State private var running = false
     @State private var pending: URL?
-    @State private var output = "Open a trusted ZX console program."
+    @State private var output = "Open a trusted ZX program."
 
     @State private var library: Data?
     @State private var names: [String] = []
@@ -86,6 +113,7 @@ private struct ProgramWindow: View {
                 selected = names.first ?? ""
                 arguments = "[]"
             }
+            document = result.document
             output = result.output
             running = false
         }
@@ -104,9 +132,19 @@ private struct ProgramWindow: View {
                     Button("Call") { run() }
                 }.disabled(running)
             }
-            ScrollView {
-                Text(output).font(.system(.body, design: .monospaced))
-                    .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            if let current = document {
+                DisplayView(document: current) { message in
+                    DispatchQueue.main.async {
+                        guard document === current else { return }
+                        document = nil
+                        output = message
+                    }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    Text(output).font(.system(.body, design: .monospaced))
+                        .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
         }
         .padding()

@@ -102,9 +102,9 @@ On a Mac with Xcode, install XcodeGen and Pillow. Use Python 3.12+ for the depen
 ```sh
 brew install xcodegen
 python3 -m pip install Pillow
-make restore
+make restore-apple
 make apple
 open Runner.xcodeproj
 ```
 
-Choose `Runner-macOS` for macOS 13+ or `Runner-iOS` for iOS 16+. Select your signing team before installing to an iPhone or iPad. The two targets share the document picker, `.zx` document type and C console host. Use **Open .zx** or open a trusted program from Finder or Files. The app shows the last 256 KiB of output when the program finishes. Opening a library lets you choose an export and call it with a JSON array. Use the web host for graphical programs on Apple devices.
+Choose `Runner-macOS` for macOS 13+ or `Runner-iOS` for iOS 16+. Select your signing team before installing to an iPhone or iPad. The two targets share the document picker, `.zx` document type and C console host. Use **Open .zx** or open a trusted program from Finder or Files. The app shows the last 256 KiB of output when the program finishes. Opening a library lets you choose an export and call it with a JSON array. The Xcode targets use the shared ZX scene renderer for graphical programs, with Core Text, Image I/O and native mouse or touch input. Only one graphical document can be active at a time. Custom fonts, IME composition, 3D scenes and platform-specific services are outside this Apple profile. The bundled Mac archive predates the graphical host.

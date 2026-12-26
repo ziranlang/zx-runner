@@ -25,16 +25,16 @@ check: build/zx-console
 	python3 tests/console.py $<
 
 .PHONY: apple-spec apple
-apple-spec: $(ENGINE)
-	python3 apple/project.py $(RUNTIME) $(ENGINE)
+apple-spec:
+	python3 apple/project.py $(PROVIDERS)
 apple: apple-spec
 	xcodegen generate --spec Runner.json
 
 HOSTS := linux windows android web
-RESTORES := $(addprefix restore-,$(HOSTS)) restore-desktop
-HOST_TARGETS := display-test $(HOSTS) $(addprefix pack-,$(HOSTS)) $(RESTORES) restore-hosts
+RESTORES := $(addprefix restore-,$(HOSTS)) restore-desktop restore-apple
+HOST_TARGETS := apple apple-spec display-test $(HOSTS) $(addprefix pack-,$(HOSTS)) $(RESTORES) restore-hosts
 ifneq ($(filter $(HOST_TARGETS),$(MAKECMDGOALS)),)
-PROVIDERS := .deps/hosts-$(shell sha256sum providers.json | cut -c1-16)-$(REVISION)$(if $(SDK),-local)
+PROVIDERS := .deps/hosts-$(shell python3 -c 'from profile_data import ROOT, digest; print(digest(ROOT / "providers.json")[:16])' )-$(REVISION)$(if $(SDK),-local)
 endif
 .PHONY: $(HOST_TARGETS)
 $(RESTORES): restore-hosts

@@ -1,7 +1,7 @@
 # Changelog
 
 ## [Unreleased]
-- Keep graphical ZX documents interactive in native hosts that supply their own event loop.
+- Open interactive graphical ZX documents in the macOS and iOS source builds with the shared renderer.
 - Build and package the Linux, Windows, Android and web runners from shared sources without an SDK checkout.
 - List and call library exports on desktop, in the standalone console and in the native iOS app.
 - Open ZX programs directly on Linux, Windows, Android and the web with installable, self-contained host packages.
