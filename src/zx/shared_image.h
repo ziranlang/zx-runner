@@ -115,28 +115,49 @@ static int shared_image(int local, const char *path, int *index, int *held) {
   uint64_t key = (uint64_t)st.st_ino ^ ((uint64_t)st.st_dev << 24) ^
                  ((uint64_t)st.st_ctim.tv_nsec << 8) ^ (uint64_t)st.st_size;
   off_t base = (off_t)((key & UINT64_C(0x3fffffffffff)) << 16);
-  struct flock hint = {
-      .l_type = F_WRLCK, .l_whence = SEEK_SET, .l_start = base, .l_len = 65536};
-  if (!fcntl(fd, F_GETLK, &hint) && hint.l_type == F_RDLCK && hint.l_pid > 0 &&
-      hint.l_len == 1 && hint.l_start >= base + 3 && hint.l_start < base + 65536) {
-    int peer = snapshot_peer(hint.l_pid, (int)(hint.l_start - base), local, st.st_size);
-    if (peer >= 0) {
-      close(local);
-      local = peer;
-    }
-  }
   int keep = fcntl(local, F_DUPFD_CLOEXEC, 3);
-  struct flock offer = {
-      .l_type = F_RDLCK, .l_whence = SEEK_SET, .l_start = base + keep, .l_len = 1};
-  if (keep >= 0 && keep < 65536 && !fcntl(fd, F_SETLK, &offer)) {
+  if (keep < 0 || keep >= 65536) {
+    goto private_launch;
+  }
+  /* Every range ends at the same byte. The first exclusive offer therefore
+     publishes a usable descriptor atomically, even with different fd numbers.
+     Immediately downgrade it. A concurrent reader can use either lock type
+     without waiting for the publisher to run again. */
+  struct flock offer = {.l_type = F_WRLCK,
+                        .l_whence = SEEK_SET,
+                        .l_start = base + keep,
+                        .l_len = 65536 - keep};
+  if (fcntl(fd, F_SETLK, &offer)) {
+    struct flock hint = {
+        .l_type = F_WRLCK, .l_whence = SEEK_SET, .l_start = base, .l_len = 65536};
+    if (fcntl(fd, F_GETLK, &hint) ||
+        (hint.l_type != F_RDLCK && hint.l_type != F_WRLCK) || hint.l_pid <= 0 ||
+        hint.l_start < base + 3 || hint.l_start >= base + 65536 ||
+        (hint.l_len != 1 && hint.l_len != base + 65536 - hint.l_start)) {
+      goto private_launch;
+    }
+    int peer = snapshot_peer(hint.l_pid, (int)(hint.l_start - base), local, st.st_size);
+    if (peer < 0) {
+      goto private_launch;
+    }
+    if (dup3(peer, keep, O_CLOEXEC) < 0) {
+      close(peer);
+      goto private_launch;
+    }
+    close(local);
+    local = peer;
+  }
+  offer.l_type = F_RDLCK;
+  if (!fcntl(fd, F_SETLK, &offer)) {
     *index = fd;
     *held = keep;
-  } else {
-    if (keep >= 0) {
-      close(keep);
-    }
-    close(fd);
+    return local;
   }
+private_launch:
+  if (keep >= 0) {
+    close(keep);
+  }
+  close(fd);
   return local;
 }
 #endif
