@@ -23,3 +23,9 @@ build/zx-console: native/main.c native/console.c $(ENGINE) $(HEADERS) Makefile
 
 check: build/zx-console
 	python3 tests/console.py $<
+
+.PHONY: apple-spec apple
+apple-spec: $(ENGINE)
+	python3 apple/project.py $(RUNTIME) $(ENGINE)
+apple: apple-spec
+	xcodegen generate --spec Runner.json

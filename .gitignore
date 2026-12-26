@@ -1,3 +1,5 @@
 /build/
 __pycache__/
 /.deps/
+/Runner.json
+/Runner.xcodeproj/
