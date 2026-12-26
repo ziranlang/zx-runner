@@ -42,3 +42,15 @@ tools/native-env make runner-pack-android
 ```
 
 For the Linux integration test, run `python3 test_linux.py hello.zx counter.zx` on a private X display with a disposable HOME and ZX_TEST_HOME set to the same directory, isolated XDG paths, and python-xlib. The inputs are the SDK's `examples/hello-world/main.ts` and `examples/counter/main.tsx` compiled to ZX.
+
+### Independent console build
+
+On Linux or macOS with Make, a C11 compiler, curl and Python 3.12+, run
+
+```sh
+make restore
+make check
+build/zx-console tests/hello.zx
+```
+
+This downloads the pinned public ZX runtime and its locked dependencies once. Further builds work offline. Set `RUNTIME=/path/to/zx-runtime` on the make command line to reuse an existing restored runtime. The console host runs standalone programs without a compiler, SDK or desktop dependencies. Use the full hosts above for graphical programs, libraries and device providers. `tests/hello.zx` is the SDK's compiled `examples/hello-world/main.ts`.

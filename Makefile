@@ -1,0 +1,25 @@
+# Only the shared runtime and its locked modules are needed for native console hosts.
+REVISION := daa2c6d23d80964ad69d3262ed0930ace8874f54
+RUNTIME ?= .deps/zx-runtime-$(REVISION)
+CC ?= cc
+CFLAGS ?= -O2
+FLAGS = -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -DZX_PORTABLE -I$(RUNTIME)/src -I$(RUNTIME)/.deps/spec/src
+.PHONY: all restore check
+all: build/zx-console
+
+restore:
+	python3 restore.py $(REVISION) $(RUNTIME)
+	$(MAKE) -C $(RUNTIME) restore
+
+-include $(RUNTIME)/portable.mk
+ENGINE = $(addprefix $(RUNTIME)/,$(ZX_PORTABLE) src/zx/context.c)
+HEADERS = $(wildcard $(RUNTIME)/src/zx/*.h $(RUNTIME)/src/zx/*.def $(RUNTIME)/.deps/spec/src/*.h) native/console.h
+$(RUNTIME)/src/zx/context.c:
+	@echo 'Run make restore first' >&2; exit 1
+
+build/zx-console: native/main.c native/console.c $(ENGINE) $(HEADERS) Makefile
+	mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(FLAGS) $(filter %.c,$^) $(LDFLAGS) -lm -o $@
+
+check: build/zx-console
+	python3 tests/console.py $<
