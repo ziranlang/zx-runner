@@ -1,0 +1,13 @@
+{
+  "name": "ZX Runner",
+  "short_name": "ZX Runner",
+  "start_url": "./zx-runner.html",
+  "display": "standalone",
+  "background_color": "#10151c",
+  "theme_color": "#192331",
+  "icons": [
+    {"src":"capybara-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"capybara-512.png","sizes":"512x512","type":"image/png"}
+  ],
+  "file_handlers": [{"action":"./zx-runner.html","accept":{"application/x-ziran-bundle":[".zx"]}}]
+}

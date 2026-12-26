@@ -1,0 +1,44 @@
+# ZX Runner
+
+Open a portable `.zx` program without installing Ziran or downloading a compiler.
+[Download this repository](https://github.com/ziranlang/zx-runner/archive/refs/heads/master.zip), extract it, and use the host for your system. The `hosts` directory contains the complete development builds. No submodule checkout or network access is needed to install them.
+
+Run programs you trust. A ZX program can use the files, network and other services available to its host. A program that requires additional native providers needs an app package with those providers.
+
+## Linux x86-64
+
+Use Python 3.11 or newer with Pillow, Zenity, shared-mime-info, desktop-file-utils and xdg-utils. The glibc 2.38+ build uses the desktop's system libraries, including SQLite, libxml2, GTK's image libraries, Cairo, Pango, AVIF, EGL and X11 or XWayland.
+
+```sh
+python3 install.py
+~/.local/bin/zx 'My program.zx'
+```
+
+Double-click a `.zx` file or open **ZX Runner** in the applications menu to choose a file. `zx-runner` also accepts `--exports image.zx` and `--call name '[1]' image.zx`. With Ziran installed, `zx build` and other SDK commands continue through `ziran`. Each upgrade installs a separate host directory so existing processes retain their matching providers.
+
+## Windows x64
+
+Run `py -3.11 install.py` with Python 3.11 or newer, or use `python install.py` with that interpreter on PATH. The installer registers `.zx` for your account. If Windows already has a preferred app, use **Open with** and select the printed executable. For portable use, extract `hosts/windows-x86_64.zip` and drag a program onto `ziran-run.exe`. Keep its DLLs and license notices together.
+
+## Android
+
+Install [zx-runner.apk](hosts/zx-runner.apk) on ARMv7 or ARM64 and tap **Open .zx**. The document picker also works with providers that return a stream. The APK is a development build. Android supports console and Canvas programs with the included provider profile.
+
+## Web, macOS, iOS and other devices
+
+Extract `hosts/web.zip` onto an HTTPS static server, or use `python3 install.py --web ./www` to unpack a versioned directory. Open `zx-runner.html`. For local use, run `python3 -m http.server --bind 127.0.0.1` in the extracted folder and open `http://127.0.0.1:8000/zx-runner.html`.
+
+Choose or drop a file. Browsers that support installed web apps can install the runner and cache its host files offline. File associations depend on the browser. The worker never caches user programs. Serve each update from its own directory.
+
+## Source and maintenance
+
+This repository owns the host selection, installation, web document picker, Android activity and capabilities. The host packs are generated outputs. The [ZX runtime](https://git.waozi.xyz/ziran/zx-runtime), [specification](https://git.waozi.xyz/ziran/zx-spec), SDK renderer, provider modules and desktop icon publisher remain shared. The SDK pins this repository at `zx-runner`. Rebuilding host packs from source uses a populated [Ziran SDK](https://git.waozi.xyz/ziran/ziran) checkout and the respective toolchains.
+
+```sh
+tools/native-env make runner-pack-linux
+tools/native-env make runner-pack-windows
+tools/native-env make runner-pack-web
+tools/native-env make runner-pack-android
+```
+
+For the Linux integration test, run `python3 test_linux.py hello.zx counter.zx` on a private X display with a disposable HOME and ZX_TEST_HOME set to the same directory, isolated XDG paths, and python-xlib. The inputs are the SDK's `examples/hello-world/main.ts` and `examples/counter/main.tsx` compiled to ZX.

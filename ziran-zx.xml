@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-ziran-bundle">
+    <comment>ZX program</comment>
+    <alias type="application/vnd.ziran.zx"/>
+    <icon name="application-x-ziran-bundle"/>
+    <glob pattern="*.zx"/>
+  </mime-type>
+</mime-info>
