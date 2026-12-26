@@ -639,7 +639,7 @@
       "sparse": true
     },
     "ziran": {
-      "commit": "274569a991aabcda081bbf4aff7599e8c14cabc6",
+      "commit": "ec847c16d73825d962637055c80822a2b7dd16a2",
       "files": {
         "Makefile": "437f86dabc6e1a630eebedf2eaaadd609a391bef8597aa0c41247d5af9316cf9",
         "android/build-id.py": "10028c360797cbae93b780d6ffe14da383ca28ba2f4d6ad6f017a35a5691be53",
@@ -1100,7 +1100,7 @@
         "tools/android-object-key.py": "6d286017ba399a5c68697a9f1fbb1791c43cbef2081110270018e5d6559cb011",
         "tools/build-steady.sh": "4a359fecd383e05eab97a38b53e64676ab731f17bda209735391727a3745b56b",
         "tools/compiler-cache.py": "12317c33ed4506f9a539718c6e094f268ca5737569796e5f16128fbd6c644f9d",
-        "tools/desktop.py": "dc44b9563a4267d474da97e7cfe7d642b0bb1eed97cfc0eeedd5167fcc04dbc3",
+        "tools/desktop.py": "f8510707d985e841ce9e4cc2a135070777a1fb475a6f5a65074bd4eea6c12231",
         "tools/runner/register.c": "607483d0ebbae976e7c1430c39f4f303f66296d503e426b21fb3f2084fefd27f",
         "tools/runner/sources.py": "4580d78f3fd396982dc955776af8ed6fd48f7b7d8c357ff459d8a07618f8091a",
         "tools/web/avif.sh": "db7225412e45109850fdc7a5f675f1bff3992db2dbc287e90dabd5c3040e6c7c",

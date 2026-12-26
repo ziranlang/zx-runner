@@ -70,6 +70,15 @@ else:
     subprocess.run(install, check=True)
     repaired = entry.read_text()
     assert repaired.endswith(action) and 'Name[fr]=Lecteur ZX\n' in repaired
+    binary = program.with_name('zx-runner')
+    legacy = home / '.local/share/ziran/bootstrap/build/bin/zx'
+    sdk = home / 'SDK directory/ziran'
+    for old, command in [(legacy, f'{legacy} %f'),
+                         (sdk, f'env ZIRAN_DESKTOP_ID={entry.stem} "{sdk}" run %f')]:
+        previous = repaired.replace(f'Exec="{binary}" %f', f'Exec={command}', 1)
+        entry.write_text(previous.replace(f'TryExec={binary}', f'TryExec={old}', 1))
+        subprocess.run(install, check=True)
+        assert entry.read_text() == repaired
     custom = repaired.replace('Exec="', 'Exec=other "', 1)
     entry.write_text(custom)
     assert subprocess.run(install, capture_output=True).returncode != 0
