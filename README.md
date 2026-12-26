@@ -22,7 +22,7 @@ Run `py -3.11 install.py` with Python 3.11 or newer, or use `python install.py` 
 
 ## macOS on Apple silicon and Intel
 
-Extract [macos.zip](hosts/macos.zip) and drag **ZX Runner.app** into Applications, or run `python3 install.py` with Python 3.11+. The app handles console `.zx` documents on macOS 13+. This development build is ad hoc signed and has not been notarized. For a local signed build, follow the Xcode instructions below.
+Extract [macos.zip](hosts/macos.zip) and drag **ZX Runner.app** into Applications, or run `python3 install.py` with Python 3.11+. The app opens console `.zx` programs and callable libraries on macOS 13+. This development build is ad hoc signed and has not been notarized. For a local signed build, follow the Xcode instructions below.
 
 ## Android
 
@@ -73,7 +73,7 @@ build/zx-console --call add '[19,23]' tests/library.zx
 
 This downloads the pinned public ZX runtime and its locked dependencies once. Further builds work offline. Set `RUNTIME=/path/to/zx-runtime` on the make command line to reuse an existing restored runtime. The console host runs standalone programs without a compiler, SDK or desktop dependencies. Opening a library lists its exports without running it. Pass a JSON array to call an export. Use the full hosts above for graphical programs and device providers. `tests/hello.zx` is the SDK's compiled `examples/hello-world/main.ts`.
 
-### Native macOS and iOS console apps
+### Native macOS and iOS apps
 
 On a Mac with Xcode, install XcodeGen and Pillow. Use Python 3.12+ for the dependency restore.
 
@@ -85,4 +85,4 @@ make apple
 open Runner.xcodeproj
 ```
 
-Choose `Runner-macOS` for macOS 13+ or `Runner-iOS` for iOS 16+. Select your signing team before installing to an iPhone or iPad. The two targets share the document picker, `.zx` document type and C console host. Use **Open .zx** or open a trusted program from Finder or Files. The app shows the last 256 KiB of output when the program finishes. When built from source, opening a library lets you choose an export and call it with a JSON array. The bundled Mac archive predates library support. Use the web host for graphical programs on Apple devices.
+Choose `Runner-macOS` for macOS 13+ or `Runner-iOS` for iOS 16+. Select your signing team before installing to an iPhone or iPad. The two targets share the document picker, `.zx` document type and C console host. Use **Open .zx** or open a trusted program from Finder or Files. The app shows the last 256 KiB of output when the program finishes. Opening a library lets you choose an export and call it with a JSON array. Use the web host for graphical programs on Apple devices.

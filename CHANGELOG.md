@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 - Build the Linux graphical runner without an SDK checkout using the bundled renderer and providers.
-- List and call library exports in the standalone console and Apple source builds.
+- List and call library exports in the standalone console and native Mac and iOS apps.
 - Open ZX programs directly on Linux, Windows, Android and the web with installable, self-contained host packages.
 - Build the console runner directly from the shared runtime without the SDK.
 - Open console programs from Finder and Files with the native Mac and iOS targets.
