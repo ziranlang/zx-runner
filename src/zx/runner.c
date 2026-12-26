@@ -406,10 +406,38 @@ static void provide_data(ZxRuntime *r, RunProviders *providers,
   providers->libraries = libraries;
 }
 
+#ifdef ZX_DIRECT_CLIB
+int zx_clib_binding(const ZxHeap *);
+void zx_clib_direct_register(ZxRuntime *);
+
+/* Only direct images use the standard pack. Configured launches retain their
+ * explicit providers, and mixed imports still use one complete pack. */
+static int direct_clib(ZxRuntime *r, const RunProviders *providers) {
+  for (size_t i = 0; i < providers->import_count; i++) {
+    RunImport item = providers->imports[i];
+    /* The pack can also supply services such as distribution. */
+    if (item.op != ZX_OP_NATIVE) {
+      return 0;
+    }
+    const ZxHeap *name = r->program.strings[item.id].heap;
+    if (!zx_host_binding(name) && !zx_clib_binding(name)) {
+      return 0;
+    }
+  }
+  zx_clib_direct_register(r);
+  return 1;
+}
+#endif
+
 static RunProviders direct_providers(ZxRuntime *r, const char *image) {
   unsigned char needed[PACK_COUNT] = {0};
   RunProviders providers = {0};
   read_program(r, open(image, O_RDONLY), image, &providers, needed, NULL);
+#ifdef ZX_DIRECT_CLIB
+  if (needed[PACK_NATIVE] && direct_clib(r, &providers)) {
+    needed[PACK_NATIVE] = 0;
+  }
+#endif
   for (int k = FIRST_SERVICE; k < PACK_COUNT; k++) {
     providers.needs_view |= needed[k] && standard[k].ui;
   }
