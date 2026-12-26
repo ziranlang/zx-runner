@@ -17,6 +17,9 @@ typedef struct {
   struct RunImport *imports;
   size_t import_count, import_capacity;
   char aot_digest[65];
+#ifdef __linux__
+  int image_index, image_hold;
+#endif
 } RunProviders;
 
 typedef int (*RunView)(ZxRuntime *);

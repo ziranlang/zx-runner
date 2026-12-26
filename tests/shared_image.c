@@ -1,0 +1,152 @@
+/* Compile on Linux and run in an empty private temporary directory. */
+#define _GNU_SOURCE
+#include "../src/zx/shared_image.h"
+#include <assert.h>
+#include <signal.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
+
+enum { SIZE = 512 * 1024 };
+
+static int snapshot(char value, int seal) {
+  int fd = memfd_create("ziran-image", MFD_ALLOW_SEALING);
+  assert(fd > 2 && !ftruncate(fd, SIZE));
+  assert(pwrite(fd, &value, 1, SIZE - 1) == 1);
+  if (seal) {
+    assert(!fcntl(fd, F_ADD_SEALS,
+                  F_SEAL_SEAL | F_SEAL_WRITE | F_SEAL_SHRINK | F_SEAL_GROW));
+    assert(pwrite(fd, "!", 1, 0) < 0 && ftruncate(fd, SIZE + 1) < 0);
+  }
+  return fd;
+}
+
+static ino_t identity(int fd) {
+  struct stat st;
+  assert(!fstat(fd, &st));
+  return st.st_ino;
+}
+
+static void consumer(ino_t expected, char value, int seal, int reuse) {
+  int index = -1, held = -1;
+  int local = snapshot(value, seal);
+  ino_t original = identity(local);
+  int result = shared_image(local, "app.zx", &index, &held);
+  assert(identity(result) == (reuse ? expected : original));
+  if (reuse) {
+    assert(held >= 3 && (fcntl(result, F_GETFL) & O_ACCMODE) == O_RDONLY);
+    assert(fcntl(result, F_GETFD) & FD_CLOEXEC);
+  }
+  if (held >= 0) {
+    assert((fcntl(index, F_GETFD) & FD_CLOEXEC) && (fcntl(held, F_GETFD) & FD_CLOEXEC));
+    close(index);
+    close(held);
+  }
+  close(result);
+}
+
+static void peers(ino_t expected, int count) {
+  int start[2];
+  assert(!pipe(start));
+  pid_t children[10];
+  for (int i = 0; i < count; i++) {
+    children[i] = fork();
+    assert(children[i] >= 0);
+    if (!children[i]) {
+      close(start[1]);
+      char ch;
+      assert(!read(start[0], &ch, 1));
+      consumer(expected, 'a', 1, 1);
+      _exit(0);
+    }
+  }
+  close(start[0]);
+  close(start[1]);
+  for (int i = 0; i < count; i++) {
+    int status;
+    assert(waitpid(children[i], &status, 0) == children[i] && !status);
+  }
+}
+
+int main(void) {
+  char root[4096];
+  assert(getcwd(root, sizeof root) && !setenv("XDG_CACHE_HOME", root, 1));
+  assert(!setenv("ZIRAN_SHARE_IMAGE", "1", 1) && !mkdir("ziran", 0700));
+  int source = open("app.zx", O_CREAT | O_EXCL | O_RDWR, 0600);
+  assert(source >= 0 && !ftruncate(source, SIZE) && !close(source));
+  int ready[2];
+  assert(!pipe(ready));
+  pid_t child = fork();
+  assert(child >= 0);
+  if (!child) {
+    close(ready[0]);
+    int index = -1, held = -1;
+    int file = shared_image(snapshot('a', 1), "app.zx", &index, &held);
+    ino_t id = identity(file);
+    assert(held >= 3 && write(ready[1], &id, sizeof id) == sizeof id);
+    close(file);
+    alarm(10);
+    pause();
+    _exit(2);
+  }
+  close(ready[1]);
+  ino_t first;
+  assert(read(ready[0], &first, sizeof first) == sizeof first);
+  close(ready[0]);
+  consumer(first, 'a', 1, 1);
+  assert(!kill(child, SIGSTOP));
+  int stopped;
+  assert(waitpid(child, &stopped, WUNTRACED) == child && WIFSTOPPED(stopped));
+  peers(first, 2);
+  peers(first, 5);
+  peers(first, 10);
+  assert(!kill(child, SIGCONT));
+  assert(!chmod("ziran", 0755));
+  consumer(first, 'a', 1, 0);
+  assert(!chmod("ziran", 0700));
+  struct rlimit limit;
+  assert(!getrlimit(RLIMIT_NOFILE, &limit));
+  int probe = snapshot('a', 1), idx = -1, hold = -1;
+  struct rlimit low = {3, limit.rlim_max};
+  assert(!setrlimit(RLIMIT_NOFILE, &low));
+  assert(shared_image(probe, "app.zx", &idx, &hold) == probe && hold == -1);
+  assert(!setrlimit(RLIMIT_NOFILE, &limit));
+  close(probe);
+  consumer(first, 'b', 1, 0);
+  consumer(first, 'a', 0, 0);
+  assert(!unsetenv("ZIRAN_SHARE_IMAGE"));
+  consumer(first, 'a', 1, 0);
+  assert(!setenv("ZIRAN_SHARE_IMAGE", "1", 1));
+  int index = -1, held = -1;
+  int survivor = shared_image(snapshot('a', 1), "app.zx", &index, &held);
+  assert(identity(survivor) == first);
+  assert(!kill(child, SIGKILL) && waitpid(child, NULL, 0) == child);
+  char last;
+  assert(pread(survivor, &last, 1, SIZE - 1) == 1 && last == 'a');
+  pid_t next = fork();
+  assert(next >= 0);
+  if (!next) {
+    close(survivor);
+    close(held);
+    close(index);
+    consumer(first, 'a', 1, 1);
+    _exit(0);
+  }
+  int status;
+  assert(waitpid(next, &status, 0) == next && !status);
+  source = open("updated.zx", O_CREAT | O_EXCL | O_RDWR, 0600);
+  assert(source >= 0 && !ftruncate(source, SIZE) && !close(source));
+  assert(!rename("updated.zx", "app.zx"));
+  next = fork();
+  assert(next >= 0);
+  if (!next) {
+    consumer(first, 'a', 1, 0);
+    _exit(0);
+  }
+  assert(waitpid(next, &status, 0) == next && !status);
+  assert(pread(survivor, &last, 1, SIZE - 1) == 1 && last == 'a');
+  close(survivor);
+  close(held);
+  close(index);
+  consumer(first, 'a', 1, 0);
+  puts("PASS sealed reuse, private mismatch, disable, producer death and last close");
+}

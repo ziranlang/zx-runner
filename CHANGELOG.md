@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- On Linux, set `ZIRAN_SHARE_IMAGE=1` to reuse identical sealed app images across launches by the same user.
 - Keep the newest web file selection when reads finish out of order and update cached assets without interrupting running programs.
 - Preserve custom Linux launcher actions and translations on upgrade and leave unrelated launch commands untouched.
 - Run graphical programs on Mac and iOS with the shared ZX renderer and install on a paired iPhone or iPad with `make install-ios`.

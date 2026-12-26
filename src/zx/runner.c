@@ -26,6 +26,7 @@
 #include "services.h"
 #ifdef __linux__
 #include "native_abi.h"
+#include "shared_image.h"
 #include <link.h>
 #endif
 #include "platform/posix/image.h"
@@ -429,7 +430,9 @@ static RunProviders direct_providers(ZxRuntime *r, const char *image) {
   return providers;
 }
 
-static RunProviders descriptor_providers(ZxRuntime *runtime, const char *descriptor) {
+static RunProviders descriptor_providers(ZxRuntime *runtime, const char *descriptor,
+                                         const char *image) {
+  (void)image;
   char *end;
   long fd = strtol(descriptor, &end, 10);
   if (end == descriptor || *end || fd <= STDERR_FILENO || fd > INT_MAX ||
@@ -451,6 +454,8 @@ static RunProviders descriptor_providers(ZxRuntime *runtime, const char *descrip
   RunProviders providers = providers_load(&r, modules, "");
   unsigned char needed[PACK_COUNT] = {0};
 #ifdef __linux__
+  image_fd.number = shared_image((int)image_fd.number, image, &providers.image_index,
+                                 &providers.image_hold);
   int image_copy = property(&r, config, "hotCode").type == ZX_VOID
                        ? -1
                        : fcntl((int)image_fd.number, F_DUPFD_CLOEXEC, 3);
@@ -610,7 +615,8 @@ RunProviders zx_run_image_load(ZxRuntime *runtime, int argc, char **argv) {
   }
   const char *descriptor = getenv(ZIRAN_RUN_CONFIG_FD);
   if (descriptor) {
-    return descriptor_providers(runtime, descriptor);
+    /* The driver execs with the input as argv[0]. argv[1] may be a document. */
+    return descriptor_providers(runtime, descriptor, argc ? argv[0] : NULL);
   }
 #endif
   if (!image) {
@@ -847,6 +853,10 @@ void zx_run_providers_dispose(RunProviders providers) {
   free(providers.imports);
   free(providers.libraries);
 #ifdef __linux__
+  if (providers.image_hold > STDERR_FILENO) {
+    close(providers.image_index);
+    close(providers.image_hold);
+  }
   if (providers.aot) {
     dlclose(providers.aot);
   }
