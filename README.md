@@ -22,7 +22,7 @@ Run `py -3.11 install.py` with Python 3.11 or newer, or use `python install.py` 
 
 ## macOS on Apple silicon and Intel
 
-Extract [macos.zip](hosts/macos.zip) and drag **ZX Runner.app** into Applications, or run `python3 install.py` with Python 3.11+. The app opens console `.zx` programs and callable libraries on macOS 13+. This development build is ad hoc signed and has not been notarized. For a local signed build, follow the Xcode instructions below.
+Extract [macos.zip](hosts/macos.zip) and drag **ZX Runner.app** into Applications, or run `python3 install.py` with Python 3.11+. The app opens graphical and console `.zx` programs and callable libraries on macOS 13+. This development build is ad hoc signed and has not been notarized. For a local signed build, follow the Xcode instructions below.
 
 ## Android
 
@@ -107,4 +107,4 @@ make apple
 open Runner.xcodeproj
 ```
 
-Choose `Runner-macOS` for macOS 13+ or `Runner-iOS` for iOS 16+. Select your signing team before installing to an iPhone or iPad. The two targets share the document picker, `.zx` document type and C console host. Use **Open .zx** or open a trusted program from Finder or Files. The app shows the last 256 KiB of output when the program finishes. Opening a library lets you choose an export and call it with a JSON array. The Xcode targets use the shared ZX scene renderer for graphical programs, with Core Text, Image I/O and native mouse or touch input. Only one graphical document can be active at a time. Custom fonts, IME composition, 3D scenes and platform-specific services are outside this Apple profile. The bundled Mac archive predates the graphical host.
+Choose `Runner-macOS` for macOS 13+ or `Runner-iOS` for iOS 16+. Select your signing team before installing to an iPhone or iPad. The two targets share the document picker, `.zx` document type and C console host. Use **Open .zx** or open a trusted program from Finder or Files. The app shows the last 256 KiB of output when the program finishes. Opening a library lets you choose an export and call it with a JSON array. The Xcode targets use the shared ZX scene renderer for graphical programs, with Core Text, Image I/O and native mouse or touch input. Only one graphical document can be active at a time. Custom fonts, IME composition, 3D scenes and platform-specific services are outside this Apple profile.
