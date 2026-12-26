@@ -16,6 +16,16 @@
                 <data android:scheme="content" android:mimeType="application/vnd.ziran.zx" />
                 <data android:scheme="content" android:mimeType="application/x-ziran-bundle" />
             </intent-filter>
+            <!-- Some document providers publish an unknown extension as binary.
+                 Limit that association to content paths ending in .zx. Android
+                 12+ also supports suffix matching for names containing dots. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="*"
+                    android:mimeType="application/octet-stream"
+                    android:pathPattern=".*\\.zx" android:pathSuffix=".zx" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

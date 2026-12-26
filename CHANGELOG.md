@@ -10,4 +10,4 @@
 - Build the console runner directly from the shared runtime without the SDK.
 - Open console programs from Finder and Files with the native Mac and iOS targets.
 - Install the universal Mac app with Finder or the per-user installer.
-- Android asks before running documents sent by other apps and keeps the current program when cancelled.
+- Android recognizes `.zx` paths sent as generic binary files, asks before running external programs and preserves the current program on cancellation.

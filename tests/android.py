@@ -15,6 +15,14 @@ for apk in sys.argv[2:]:
                                         'AndroidManifest.xml', apk], text=True)
     for mime in ('application/vnd.ziran.zx', 'application/x-ziran-bundle'):
         assert mime in manifest
+    # Android merges all data elements in one filter. A binary association must
+    # stay separate so opaque content URIs with an explicit ZX MIME still work.
+    binary, = (part for part in manifest.split('E: intent-filter')
+               if 'application/octet-stream' in part)
+    assert 'android.intent.action.VIEW' in binary and '"content"' in binary
+    assert 'android:host(' in binary and 'android:pathPattern(' in binary
+    assert r'".*\.zx"' in binary and 'android:pathSuffix(' in binary and '".zx"' in binary
+    assert 'application/vnd.ziran.zx' not in binary and 'application/x-ziran-bundle' not in binary
     with zipfile.ZipFile(apk) as files:
         assert files.testzip() is None
         assert not any(name.endswith('.zx') for name in files.namelist())

@@ -26,7 +26,7 @@ Extract [macos.zip](hosts/macos.zip) and drag **ZX Runner.app** into Application
 
 ## Android
 
-Install [zx-runner.apk](hosts/zx-runner.apk) on ARMv7 or ARM64 and tap **Open .zx**. The document picker also works with providers that return a stream. The APK is a development build. Android supports console and Canvas programs with the included provider profile.
+Install [zx-runner.apk](hosts/zx-runner.apk) on ARMv7 or ARM64 and tap **Open .zx**. File managers can open a program directly using either ZX MIME type or a binary content URI whose path ends in `.zx`. If the provider hides the filename or an older Android version misses a name containing multiple dots, use **Open .zx**. The picker also reads non-seekable streams. The APK is a development build. Android supports console and Canvas programs with the included provider profile.
 
 ## iPhone and iPad
 
