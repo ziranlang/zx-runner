@@ -65,7 +65,5 @@ else:
     assert subprocess.check_output(['xdg-mime', 'query', 'default', 'application/x-ziran-bundle'], text=True).strip() == entry.name
 for flags in ([[]] if built else [[], ['run']]):
     assert subprocess.check_output([program, *flags, hello], text=True).strip() == 'Hello World'
-bad = home / 'truncated.zx'
-bad.write_bytes(hello.read_bytes()[:10])
-assert subprocess.run([program, bad], stderr=subprocess.PIPE).returncode != 0
+subprocess.run([sys.executable, root / 'tests/console.py', program], check=True)
 check_window([program, view], 'org.ziran_lang.zx', os.environ)

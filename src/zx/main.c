@@ -3,6 +3,7 @@
 #endif
 #include "../platform/launch_args.h"
 #include "../platform/launch_json.h"
+#include "image.h"
 #include <stdlib.h>
 #include <string.h>
 #if defined(ZIRAN_POSIX_RUNNER) || defined(_WIN32)
@@ -199,6 +200,11 @@ int main(int argc, char **argv) {
   zx_posix_load_image(&runtime, open(argv[1], O_RDONLY), argv[1], NULL);
 #endif
   ZxProgram *program = &runtime.program;
+#ifdef ZX_STANDALONE
+  if (!name && zx_image_is_library(&runtime)) {
+    list = 1;
+  }
+#endif
 #ifdef ZIRAN_POSIX_RUNNER
   const char *jit = getenv("ZIRAN_ZX01_JIT");
 #ifdef ZX_TRACE_LLVM

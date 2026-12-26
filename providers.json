@@ -12,11 +12,52 @@
     "modules/math/sum.h": "../../zx-runtime/modules/math/sum.h",
     "modules/pcre2/src/config.h.generic": "../../../zx-runtime/modules/pcre2/src/config.h.generic",
     "modules/pcre2/src/pcre2.h.generic": "../../../zx-runtime/modules/pcre2/src/pcre2.h.generic",
+    "modules/pcre2/src/pcre2_auto_possess.c": "../../../zx-runtime/modules/pcre2/src/pcre2_auto_possess.c",
+    "modules/pcre2/src/pcre2_chartables.c.dist": "../../../zx-runtime/modules/pcre2/src/pcre2_chartables.c.dist",
+    "modules/pcre2/src/pcre2_chkdint.c": "../../../zx-runtime/modules/pcre2/src/pcre2_chkdint.c",
+    "modules/pcre2/src/pcre2_compile.c": "../../../zx-runtime/modules/pcre2/src/pcre2_compile.c",
+    "modules/pcre2/src/pcre2_compile.h": "../../../zx-runtime/modules/pcre2/src/pcre2_compile.h",
+    "modules/pcre2/src/pcre2_compile_cgroup.c": "../../../zx-runtime/modules/pcre2/src/pcre2_compile_cgroup.c",
+    "modules/pcre2/src/pcre2_compile_class.c": "../../../zx-runtime/modules/pcre2/src/pcre2_compile_class.c",
+    "modules/pcre2/src/pcre2_config.c": "../../../zx-runtime/modules/pcre2/src/pcre2_config.c",
+    "modules/pcre2/src/pcre2_context.c": "../../../zx-runtime/modules/pcre2/src/pcre2_context.c",
+    "modules/pcre2/src/pcre2_convert.c": "../../../zx-runtime/modules/pcre2/src/pcre2_convert.c",
+    "modules/pcre2/src/pcre2_dfa_match.c": "../../../zx-runtime/modules/pcre2/src/pcre2_dfa_match.c",
+    "modules/pcre2/src/pcre2_error.c": "../../../zx-runtime/modules/pcre2/src/pcre2_error.c",
+    "modules/pcre2/src/pcre2_extuni.c": "../../../zx-runtime/modules/pcre2/src/pcre2_extuni.c",
+    "modules/pcre2/src/pcre2_find_bracket.c": "../../../zx-runtime/modules/pcre2/src/pcre2_find_bracket.c",
+    "modules/pcre2/src/pcre2_internal.h": "../../../zx-runtime/modules/pcre2/src/pcre2_internal.h",
+    "modules/pcre2/src/pcre2_intmodedep.h": "../../../zx-runtime/modules/pcre2/src/pcre2_intmodedep.h",
+    "modules/pcre2/src/pcre2_jit_compile.c": "../../../zx-runtime/modules/pcre2/src/pcre2_jit_compile.c",
+    "modules/pcre2/src/pcre2_jit_match_inc.h": "../../../zx-runtime/modules/pcre2/src/pcre2_jit_match_inc.h",
+    "modules/pcre2/src/pcre2_jit_misc_inc.h": "../../../zx-runtime/modules/pcre2/src/pcre2_jit_misc_inc.h",
+    "modules/pcre2/src/pcre2_maketables.c": "../../../zx-runtime/modules/pcre2/src/pcre2_maketables.c",
+    "modules/pcre2/src/pcre2_match.c": "../../../zx-runtime/modules/pcre2/src/pcre2_match.c",
+    "modules/pcre2/src/pcre2_match_data.c": "../../../zx-runtime/modules/pcre2/src/pcre2_match_data.c",
+    "modules/pcre2/src/pcre2_match_next.c": "../../../zx-runtime/modules/pcre2/src/pcre2_match_next.c",
+    "modules/pcre2/src/pcre2_newline.c": "../../../zx-runtime/modules/pcre2/src/pcre2_newline.c",
+    "modules/pcre2/src/pcre2_ord2utf.c": "../../../zx-runtime/modules/pcre2/src/pcre2_ord2utf.c",
+    "modules/pcre2/src/pcre2_pattern_info.c": "../../../zx-runtime/modules/pcre2/src/pcre2_pattern_info.c",
+    "modules/pcre2/src/pcre2_script_run.c": "../../../zx-runtime/modules/pcre2/src/pcre2_script_run.c",
+    "modules/pcre2/src/pcre2_serialize.c": "../../../zx-runtime/modules/pcre2/src/pcre2_serialize.c",
+    "modules/pcre2/src/pcre2_string_utils.c": "../../../zx-runtime/modules/pcre2/src/pcre2_string_utils.c",
+    "modules/pcre2/src/pcre2_study.c": "../../../zx-runtime/modules/pcre2/src/pcre2_study.c",
+    "modules/pcre2/src/pcre2_substitute.c": "../../../zx-runtime/modules/pcre2/src/pcre2_substitute.c",
+    "modules/pcre2/src/pcre2_substring.c": "../../../zx-runtime/modules/pcre2/src/pcre2_substring.c",
+    "modules/pcre2/src/pcre2_tables.c": "../../../zx-runtime/modules/pcre2/src/pcre2_tables.c",
+    "modules/pcre2/src/pcre2_ucd.c": "../../../zx-runtime/modules/pcre2/src/pcre2_ucd.c",
+    "modules/pcre2/src/pcre2_ucp.h": "../../../zx-runtime/modules/pcre2/src/pcre2_ucp.h",
+    "modules/pcre2/src/pcre2_ucptables_inc.h": "../../../zx-runtime/modules/pcre2/src/pcre2_ucptables_inc.h",
+    "modules/pcre2/src/pcre2_util.h": "../../../zx-runtime/modules/pcre2/src/pcre2_util.h",
+    "modules/pcre2/src/pcre2_valid_utf.c": "../../../zx-runtime/modules/pcre2/src/pcre2_valid_utf.c",
+    "modules/pcre2/src/pcre2_xclass.c": "../../../zx-runtime/modules/pcre2/src/pcre2_xclass.c",
+    "modules/pcre2/ziran/pcre2.c": "../../../zx-runtime/modules/pcre2/ziran/pcre2.c",
     "modules/pcre2/ziran/pcre2.h": "../../../zx-runtime/modules/pcre2/ziran/pcre2.h",
     "modules/text/case.h": "../../zx-runtime/modules/text/case.h",
     "modules/text/unicode_lower.h": "../../zx-runtime/modules/text/unicode_lower.h",
     "modules/text/unicode_upper.h": "../../zx-runtime/modules/text/unicode_upper.h",
     "src/numeric_text.h": "../zx-runtime/src/numeric_text.h",
+    "src/pcre2.c": "../zx-runtime/src/pcre2.c",
     "src/pcre2.h": "../zx-runtime/src/pcre2.h",
     "src/platform/image.h": "../../zx-runner/src/platform/image.h",
     "src/platform/image_file.h": "../../zx-runner/src/platform/image_file.h",
@@ -29,7 +70,9 @@
     "src/platform/posix/tk.h": "../../../zx-runner/src/platform/posix/tk.h",
     "src/platform/window.h": "../../zx-runner/src/platform/window.h",
     "src/zx/aot_profile.h": "../../zx-runner/src/zx/aot_profile.h",
+    "src/zx/apps.c": "../../zx-runner/src/zx/apps.c",
     "src/zx/array_methods.h": "../../zx-runtime/src/zx/array_methods.h",
+    "src/zx/async.c": "../../zx-runtime/src/zx/async.c",
     "src/zx/atomic_ops.h": "../../zx-runtime/src/zx/atomic_ops.h",
     "src/zx/atomics.h": "../../zx-runtime/src/zx/atomics.h",
     "src/zx/bigint.h": "../../zx-runtime/src/zx/bigint.h",
@@ -37,20 +80,25 @@
     "src/zx/capabilities.h": "../../spec/zx-spec/src/capabilities.h",
     "src/zx/closure.h": "../../zx-runtime/src/zx/closure.h",
     "src/zx/collections.h": "../../zx-runtime/src/zx/collections.h",
+    "src/zx/context.c": "../../zx-runtime/src/zx/context.c",
     "src/zx/context.h": "../../zx-runtime/src/zx/context.h",
     "src/zx/cpu_profile.h": "../../zx-runner/src/zx/cpu_profile.h",
     "src/zx/data_view.h": "../../zx-runtime/src/zx/data_view.h",
     "src/zx/descriptors.h": "../../spec/zx-spec/src/descriptors.h",
     "src/zx/errors.h": "../../zx-runtime/src/zx/errors.h",
+    "src/zx/execute.c": "../../zx-runtime/src/zx/execute.c",
     "src/zx/execution_profile.h": "../../zx-runner/src/zx/execution_profile.h",
     "src/zx/exotic.h": "../../zx-runtime/src/zx/exotic.h",
+    "src/zx/fiber.c": "../../zx-runtime/src/zx/fiber.c",
     "src/zx/float16.h": "../../zx-runtime/src/zx/float16.h",
+    "src/zx/frontend.c": "../../zx-runtime/src/zx/frontend.c",
     "src/zx/frontend.h": "../../zx-runtime/src/zx/frontend.h",
     "src/zx/function_members.h": "../../zx-runtime/src/zx/function_members.h",
     "src/zx/guard_ids.h": "../../zx-runtime/src/zx/guard_ids.h",
     "src/zx/guarded.h": "../../zx-runtime/src/zx/guarded.h",
     "src/zx/heap.h": "../../zx-runtime/src/zx/heap.h",
     "src/zx/host_bindings.h": "../../zx-runner/src/zx/host_bindings.h",
+    "src/zx/hot_code.c": "../../zx-runner/src/zx/hot_code.c",
     "src/zx/hot_code.h": "../../zx-runner/src/zx/hot_code.h",
     "src/zx/i32.h": "../../zx-runtime/src/zx/i32.h",
     "src/zx/image.h": "../../zx-runtime/src/zx/image.h",
@@ -58,15 +106,20 @@
     "src/zx/intrinsics01.h": "../../spec/zx-spec/src/intrinsics01.h",
     "src/zx/iterators.h": "../../zx-runtime/src/zx/iterators.h",
     "src/zx/json.h": "../../zx-runtime/src/zx/json.h",
+    "src/zx/launch.c": "../../zx-runtime/src/zx/launch.c",
     "src/zx/launch.h": "../../zx-runtime/src/zx/launch.h",
     "src/zx/llvm_code.h": "../../zx-runner/src/zx/llvm_code.h",
+    "src/zx/load.c": "../../zx-runtime/src/zx/load.c",
     "src/zx/locale_data.h": "../../zx-runtime/src/zx/locale_data.h",
     "src/zx/locale_memo.h": "../../zx-runtime/src/zx/locale_memo.h",
+    "src/zx/main.c": "../../zx-runner/src/zx/main.c",
     "src/zx/memory.h": "../../zx-runtime/src/zx/memory.h",
     "src/zx/methods.h": "../../zx-runtime/src/zx/methods.h",
     "src/zx/module_import.h": "../../zx-runtime/src/zx/module_import.h",
     "src/zx/module_profile.h": "../../zx-runner/src/zx/module_profile.h",
+    "src/zx/native.c": "../../zx-runtime/src/zx/native.c",
     "src/zx/native_abi.h": "../../zx-runtime/src/zx/native_abi.h",
+    "src/zx/number.c": "../../zx-runtime/src/zx/number.c",
     "src/zx/numeric_views.h": "../../zx-runtime/src/zx/numeric_views.h",
     "src/zx/object_ops.h": "../../zx-runtime/src/zx/object_ops.h",
     "src/zx/opcodes.h": "../../zx-runtime/src/zx/opcodes.h",
@@ -74,11 +127,15 @@
     "src/zx/packed_leaf.h": "../../zx-runtime/src/zx/packed_leaf.h",
     "src/zx/parents.h": "../../zx-runtime/src/zx/parents.h",
     "src/zx/parts.h": "../../zx-runtime/src/zx/parts.h",
+    "src/zx/pattern.c": "../../zx-runtime/src/zx/pattern.c",
     "src/zx/properties.h": "../../zx-runtime/src/zx/properties.h",
+    "src/zx/protect.c": "../../zx-runtime/src/zx/protect.c",
     "src/zx/read01.h": "../../zx-runtime/src/zx/read01.h",
     "src/zx/realm.h": "../../zx-runtime/src/zx/realm.h",
     "src/zx/reflection.h": "../../zx-runtime/src/zx/reflection.h",
+    "src/zx/resources.c": "../../zx-runtime/src/zx/resources.c",
     "src/zx/run_config.h": "../../zx-runner/src/zx/run_config.h",
+    "src/zx/runner.c": "../../zx-runner/src/zx/runner.c",
     "src/zx/runner.h": "../../zx-runner/src/zx/runner.h",
     "src/zx/runtime.h": "../../zx-runtime/src/zx/runtime.h",
     "src/zx/scalar_trace.h": "../../zx-runtime/src/zx/scalar_trace.h",
@@ -103,7 +160,9 @@
     "src/zx/ui.h": "../../zx-runner/src/zx/ui.h",
     "src/zx/ui/timers.c": "../../../zx-runner/src/zx/ui/timers.c",
     "src/zx/uri.h": "../../zx-runtime/src/zx/uri.h",
+    "src/zx/value.c": "../../zx-runtime/src/zx/value.c",
     "src/zx/value_tree.h": "../../zx-runtime/src/zx/value_tree.h",
+    "src/zx/verified.c": "../../zx-runner/src/zx/verified.c",
     "src/zx/waiting.h": "../../zx-runtime/src/zx/waiting.h",
     "src/zx/wire.h": "../../spec/zx-spec/src/wire.h",
     "src/zx/zone_file.h": "../../zx-runtime/src/zx/zone_file.h",
@@ -116,13 +175,15 @@
         "decode.c": "165735130e4ecbe8b4d707d094cf60f1d7b552af63b7f062ba7612d3977a91c7",
         "decode.h": "365466c868bd0232d2f03866e3d9822dd52ff61567b5331a5f5710f436cb7fbb",
         "x11.c": "5fe074aba212855241493c628545307551ca34745a8c622ea576e7cff609217c"
-      }
+      },
+      "sparse": true
     },
     "bytes": {
       "commit": "9b7c7953b69be9dec2ca61ce18f742d8ca7d3c02",
       "files": {
         "ziran_bytes.h": "44052c1ce446c946e61d10dbf7f452f4a242488dc2fc0de9105b0004a4ef3d60"
-      }
+      },
+      "sparse": true
     },
     "clipboard": {
       "commit": "e924a0a84a9b0737d8a74ce4567cc23040fd3ef6",
@@ -146,13 +207,15 @@
         "commands.h": "50f9867435dea315b2a7974978736d56dd4b0a840cd68ccf240157084218230a",
         "linux.c": "8139df49aaefd5d4e616a996e8313f65386dd178acbeb7143aca71c00d5f3b5b",
         "service.json": "9197c8e14f501534ba5cee19ad94265463d85c3474001401cd977d75413645f2"
-      }
+      },
+      "sparse": true
     },
     "graphics": {
       "commit": "c2ee7509db88a03b256b8c8e9ec3487a0a6e13cf",
       "files": {
         "cairo_x11.c": "1d4d5c38dd4f1c7c0c2a4b2971e202a273b8e24b72fc5a0a734791675b810d7d"
-      }
+      },
+      "sparse": true
     },
     "host": {
       "commit": "e9fa689875d4434600d758bef6bbf9cda6f6a040",
@@ -254,7 +317,8 @@
       "commit": "fe490f903c3715d2fc58373d8ea4b295faf6cba4",
       "files": {
         "ziran/config.h": "97aa18697eac5b914d550f954c41ca14082a0b8aaeeae354c1ad6120604c0def"
-      }
+      },
+      "sparse": true
     },
     "process": {
       "commit": "851a322b1784ee21dd57593b5a50558dec868330",
@@ -284,7 +348,8 @@
         "client.c": "174f40ff42b84e12c9831f60916e6ea28cdc65f7bd949da83192b3ae2baf8d4f",
         "host.c": "2924b29e9ea78f181f1a36a0f8a8ce96d43ed7d8393efa928c5ebf616f5b707a",
         "service.json": "df2f4922d03b3e19f526c9b8300e564e56e5ebae5418615375513e9ed3615719"
-      }
+      },
+      "sparse": true
     },
     "terminal": {
       "commit": "29aa5f1655202cba32314db6aea7e76a3f13704f",
@@ -336,7 +401,8 @@
         "gtk.c": "3a898a8b092f6c1d7fe509856afc60c19b72bb5183a230cc64cfc19960d50ff0",
         "service.json": "beeb930fe13ca98d932916d5e0d143c23aad95adf6bb9e1dc3ae7ce028cdbf81",
         "windows.c": "f7bf0707b17956e3b4c39876bc31cab679cb292e80be34ace6554b08118d56f7"
-      }
+      },
+      "sparse": true
     },
     "three": {
       "commit": "d9b4b6eacd35c3d23abcca14d02a88ea2e4d1c20",
@@ -347,19 +413,22 @@
         "surface.c": "e5ad610c9c4c5ee08604d1dcc6443fb1cad703e4973c6642157712585a5110db",
         "surface.h": "d7065d89b1e1965b50e1ae6a37c34701dc25400bf32c4439ff3d785d9fbb0686",
         "x11.c": "03aa2cba5b4c719d81c66a875cea8c3e398191f31de29cfcee4cf534f7b6d15a"
-      }
+      },
+      "sparse": true
     },
     "time": {
       "commit": "3c3536df907e8d25736bb3f279f9fdc40c7947c9",
       "files": {
         "gregorian.h": "ca9069ad3cfdd1a4cd058df9a35392fbada923d82bfce4581ccc2cb4f7c2d93b",
         "zone.h": "8f0485e7499838af709316ac54acce4098a73c228ee0b2670885ba46c6cfc478"
-      }
+      },
+      "sparse": true
     },
     "ziran": {
-      "commit": "db68dd488aba3dca48d98e599d7aca362958e13e",
+      "commit": "ef05f3759fa5a1afc1737a13ee7038f254daaf7d",
       "files": {
         "Makefile": "437f86dabc6e1a630eebedf2eaaadd609a391bef8597aa0c41247d5af9316cf9",
+        "site/assets/logo-capybara.png": "dc5d2aba9d78d80a285d726df0cbeffb50f0411e649fb1f4b30b0c25a12b2df1",
         "src/accessibility.c": "71f0a449544f8597932974bf2ce60e71e71c8d03dd6cf2e99f8170734a0a2bb9",
         "src/accessibility.h": "4f307586b6ba0309c3a60317e539107ebed48074e4335700a5ee59ead5e357b6",
         "src/app.h": "e0646eeb9d9a537b010e617b9366d5f6c6bbed4893c8d0523b614f1faef0a894",
@@ -370,6 +439,9 @@
         "src/platform.h": "64165ffe1526fdccef73e3166a0d05f4a6afd2e8d7565fa233a40ea1ea8c4544",
         "src/platform/compat.h": "deec3a84f27746f5315ebcdd38cdb19b09e84199e4b9e312c7bd5e09aa7ca7a4",
         "src/platform/dpi.h": "6fe6ab3c6efccf162b65310692b92dfb482905db0076b9d295b971539352cfa7",
+        "src/platform/environment.h": "0a4b7a79f5af129c872d02981be3b34d5827ce8f770ff3ca2b7e16c37d28f41f",
+        "src/platform/files.c": "961f070b42d426b3b6ed3376786bf3cb726dd45f36da0044c9c3cc0f6f686f5c",
+        "src/platform/files.h": "ce57946620a8fd110f8825af61f6acf561e9b3816261ffaf647901d56aea2be3",
         "src/platform/gpu/follow.h": "a8baa892919d84d17c0c069c32321c03a46ee5c0cd72b07c76f1984cce78bcaf",
         "src/platform/gpu/internal.h": "147c6ac58e36a364be2753d14d650606138cb26cbd75d9a6bd6fef7f583342b0",
         "src/platform/gpu/jpeg.h": "11ebc497c27efa3b1f5ae9083843ba4c780cd2137de5d28a2cb2639ef5723299",
@@ -377,7 +449,7 @@
         "src/platform/gpu/pace.h": "e60c47aaf86be7c8d5613fa3efb3cd33157eda5edbf9d16ec6798b4d6323404d",
         "src/platform/gpu/pictures.c": "6bc51bd6086e06a3f9697d54ee255a18ab527012d0e8f5d402aa67164922027c",
         "src/platform/gpu/pictures.h": "824872d80fe80b9e0ece89634156431e9d341be9a1d82f58c041c85e2940c180",
-        "src/platform/gpu/renderer.c": "ed658bcacf36aa3a537eb7931cdb12c48af9861e5399810d79745edd0ff08ac8",
+        "src/platform/gpu/renderer.c": "8cf447ca72af1cbd54114a6a4d034f524b200159e274b90458051746a7e5aa47",
         "src/platform/gpu/renderer.h": "31371640df19372d2a2beea210790d70cb48e658867744d14df7c00ef276d387",
         "src/platform/gpu/rgba.h": "09c1e31e94194f8a801930b9cfb6739fe9230c8fb847346b47a6e3a974a0958f",
         "src/platform/gpu/scene.c": "529321fac82b3d5bd988a8bc35d90f2ce58e326dbdb3c6c5bdb2901ba3c3f83f",
@@ -387,6 +459,32 @@
         "src/platform/posix/data.c": "9f949ef07072c9bc1216989dc9af819429a57876562d01735acc64a2c429574c",
         "src/platform/posix/network.h": "e4c676fb8e80e089026cf259d86966b6a6cd7c527acea4af4a324546a35abe24",
         "src/platform/posix/zx_data.c": "b0dab9597a49c152f2fb67070ea186f7acdcf9ee01bec204c179d55f6569c16e",
+        "src/platform/process.h": "9069c1e9e07e1e70f4618c4866fa03f110f2c7fd54ba6dcd6807ff4092974bc8",
+        "src/platform/streams.c": "4a4a685293728ec4575ca13953289aef587a684aa89f0b68f37a2ac7397a883e",
+        "src/platform/streams.h": "1f28b95943a3ff8e4907c20b4250fa9bd6b71e69caffd5f0bd063346e738fae4",
+        "src/platform/windows/clipboard.c": "0a1bfc699275031da389ab8f8fbdd3af4892d98ccab4f1e1d2c850bcac66e18f",
+        "src/platform/windows/entry.h": "9218d9c47aea9ee30a4876a9fef46fd5cdaa0c2b4eb24b3c7010590f44df437b",
+        "src/platform/windows/environment.c": "2d346dcff2733923492014752d0b0715f6387db80c73500527059f298391d9ee",
+        "src/platform/windows/files.c": "7f2533c253fdcb16ca4d9801b6ac33b85cb1b4e19c869be488e085f1bc8d8725",
+        "src/platform/windows/fonts.c": "16dd2468cd92e18cbd5b47e06c938fbb117ff585c06bb5cf71010d12dbf8ee42",
+        "src/platform/windows/fonts.h": "20f0777f7c6d6171466f75a95b462f3a0e2bcb3c49a66bf5ece92b91b11c48c7",
+        "src/platform/windows/gpu.c": "6d16a0d195a1c3e9f4c14efae79bc0d67c13bc8af7fb0730a7388333d3c7c873",
+        "src/platform/windows/gpu.h": "ecdddcde365b2226e607710738cdadf8224b176dec969f1b720f28445cee77e2",
+        "src/platform/windows/gpu_capture.c": "72e4fc9c8252f5cd3583597394e7296538339ede8c455113b074aa0d31f80a03",
+        "src/platform/windows/gpu_capture.h": "ea236be0e2a7e37aa2b9ba228fac7e1237f74007a2b84002497a540d6e6381b4",
+        "src/platform/windows/gpu_text.c": "6348d36af3768bf6675fd782b5ea7b24429f87cc7964e6d064754c60392258ca",
+        "src/platform/windows/gpu_text.h": "4338c0df4155586cdd9e91431ebecac137770dbb426e9e1742c58f02caaa6aa1",
+        "src/platform/windows/gpu_view.c": "f41575d0dcacc64a8e7c1a96969083c5a9f7eff7a2d917e38a266a9a5fa0e850",
+        "src/platform/windows/gpu_view.h": "7a14345fb8d8fa5223054328ed69c6a791ce10089d6f00309de0f63c2f1d341c",
+        "src/platform/windows/host.c": "98c28acef7809075b75b4fb8cb74da3b532021a00d7299287692b786a2b5cec4",
+        "src/platform/windows/host.h": "d86608421dff68c6a83827ffd5cbdf5d9a1356addfd45190ae541d68b6ea2c45",
+        "src/platform/windows/images.c": "79c14e51fb22ee461f25e4da79c0cdf556041e9069daa0ca2949582a429ac7cb",
+        "src/platform/windows/images.h": "960af983785fde14b19fe3bab581eaa9004d35f88cff9698fbb3f66a4ee9b387",
+        "src/platform/windows/network.h": "8b59596c180844267055eee7ba838c389c12392c48c0529042055c9b836968a5",
+        "src/platform/windows/process.c": "9dfd3fff698c1436bc6a89658524bf722943dbd5fcec417c5194f50cc6995da8",
+        "src/platform/windows/providers.h": "49251f5176fd824d5d8f12d89ff52d567e4f106cf2b897ae0c5a2908ef58b06b",
+        "src/platform/windows/runner.c": "f1e90cdf642e25df6f1b8a3f282f07c017040e459ad55dd2aec362322ccce260",
+        "src/platform/windows/window.c": "69d323e134d9e4dba0585bdf6c031141927465829f686820f689814780af796c",
         "src/platform/x11/appearance.h": "167fb99548ad916f959af23747da1f56f7a28416709f743209863c4b65087ffa",
         "src/platform/x11/capybara.png": "5bd5df7bc725880ace20e8852f310abd83f4de0713b0743a54de259b310c3397",
         "src/platform/x11/clipboard.c": "84149191b866586a73daeb3be66a4dd59e1e3b69d92a88ff7ecb15bb27fee19e",
@@ -576,6 +674,7 @@
         "src/ui/html/reflection.c": "00eae70cbeef22a4d62e1c632491d8ccf5b81f9b0c0da0bfe6af2e04ee229367",
         "src/ui/html/storage.c": "faaaaa7742afed4aec7901bea689bf0244796308bdeaff30f19c3e04faac2224",
         "src/ui/html/tokenizer.c": "f64c2b909b2d3e75a97f30b26426650a01e1c2584814416eb2b75e7e68a6c2ff",
+        "src/ui/image_draw.h": "b81f040352657eaacb249771da99a98050295622594914311e337d59ff989a62",
         "src/ui/labels.c": "a0dc50380543b9076addc4d7897c0c837e68350136d48a74fa182d71ddf4a4b0",
         "src/ui/labels.h": "1a2fedf9e39f8e8fb7107724d95b216ef9a51da4e82038e87b251df3991aacc3",
         "src/ui/layout/box.c": "2b9c6100fd6f94972ffd16c89cc0cd740a6d7499331b8786aa026d4f52d8295c",
@@ -649,6 +748,7 @@
         "src/zx/series.h": "fc25045855053cc5f2874642e214805ded069063c7ba30666b4d446c10258be9",
         "src/zx/styles.c": "438ee58be111aa8982eab4dc61700ada11da444ca16ce071ec64b740a6a47343",
         "src/zx/styles.h": "a17ad4f49bb86b4d4e5b8105b20441be7d1d1a5a7fae339953513f0bde6ff327",
+        "src/zx/ui/access_actions.h": "a66960d82809512a535a9996704fd84ce704902bc3dad38f2c1452188de3d3a5",
         "src/zx/ui/ahead.c": "e3c44fcdb6fce0736daa2596d3b16453f50fcdd872197446013306a0e834cffb",
         "src/zx/ui/builder.h": "40a086745da34c214b4bb64b97d09c7306b92a206f7904fd1142ab0b90a7efca",
         "src/zx/ui/click.c": "7744f93f33097cc72812f1ec20d4574cfb150c1f928ce14ce0de395281ba2225",
@@ -667,12 +767,18 @@
         "src/zx/ui/tree.c": "a636319b0545b7e8abfd299b6f97ef68a48d7bc5351c14c6c993e2f932edadce",
         "src/zx/ui/view.c": "4b9aac4a4a0d9bbac12386401279f92b0c71f497c63318916e0c8fad82ae4f6c",
         "tools/build-steady.sh": "4a359fecd383e05eab97a38b53e64676ab731f17bda209735391727a3745b56b",
+        "tools/compiler-cache.py": "12317c33ed4506f9a539718c6e094f268ca5737569796e5f16128fbd6c644f9d",
+        "tools/desktop.py": "dc44b9563a4267d474da97e7cfe7d642b0bb1eed97cfc0eeedd5167fcc04dbc3",
         "tools/runner/register.c": "607483d0ebbae976e7c1430c39f4f303f66296d503e426b21fb3f2084fefd27f",
-        "tools/runner/sources.py": "4580d78f3fd396982dc955776af8ed6fd48f7b7d8c357ff459d8a07618f8091a"
-      }
+        "tools/runner/sources.py": "4580d78f3fd396982dc955776af8ed6fd48f7b7d8c357ff459d8a07618f8091a",
+        "tools/windows/angle.def": "284df472626bde8c149f13d96bc8efa1e469898dc9bb5e0e71d72ecc8a2309fa",
+        "tools/windows/libraries.sh": "476bd7aeacbec074f181c2650a5f5590adfc82a5784c0a1a2abe1942441b6546",
+        "tools/windows/libraries.txt": "abcc7ee6c4d2e6b046d5c8f5d506dd4cbdb872986455843843edae2bc5b46672"
+      },
+      "sparse": true
     },
     "ziran-compiler": {
-      "commit": "716b0a7fc68b84db4baa65c0aa6acfe540afd6cf",
+      "commit": "d224e3af44d5032c35d0db3a0ca5c30cb78afab8",
       "files": {
         "codegen/emit.h": "f1f19167c7f103c18ce5d77a401dba91b652a7da86f34a347d493e975e1bcc0b",
         "codegen/inline_number.h": "1403f339892dd6ec6e90d7632ce12a32d89ba04965777452987652c84b1dd3d9",
@@ -681,9 +787,12 @@
         "core/arena.c": "9fe85ee2b898b85be541db6b10d64146c83d345f9238d3cda1f33f8164c795b4",
         "core/frontend.h": "03e48b5c6a378e1b05ab75d3d558cb2373f7b53da76332864683a6b4dae2e90c",
         "core/source.h": "d3d6e4cf345fabfa75cbad0b1be1eafe0f9ddde09948bdfe6ba42db83e2e1276",
-        "core/strings.c": "3703c4e38f2d4b912ff8973612f38ae251cf67661d249ae388977d1e4ff4ac2b"
-      }
+        "core/strings.c": "3703c4e38f2d4b912ff8973612f38ae251cf67661d249ae388977d1e4ff4ac2b",
+        "driver/cache_retention.h": "846da0d8438c0500d0be40e71d2524039e7e187491ecbbd0d5caeea55ad93a61",
+        "tools/cache-retain.c": "f4e86a2a04c3c76881a98cb0cdc2b5f5c7ab44a65764a3a29272a95041564c68"
+      },
+      "sparse": true
     }
   },
-  "runtime": "92da37f99d72c37137d7d1e943fa34c81fb79122"
+  "runtime": "7100f79dcc3b59d5672826b83bc2cd769d3951b1"
 }

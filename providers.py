@@ -1,4 +1,4 @@
-"""Mount only the shared sources required by the Linux provider recipes."""
+"""Mount only the shared sources required by the desktop hosts."""
 import argparse
 import json
 import os
@@ -20,8 +20,8 @@ destination = args.destination.resolve()
 lock = json.loads((runner / 'providers.json').read_text())
 if not args.sdk and runtime.name != 'zx-runtime-' + lock['runtime']:
     sys.exit('Regenerate providers.json for this runtime revision')
-if destination.parent != runner / '.deps' or not destination.name.startswith('linux-'):
-    sys.exit('Use the Linux dependency directory under .deps')
+if destination.parent != runner / '.deps' or not destination.name.startswith('desktop-'):
+    sys.exit('Use the desktop dependency directory under .deps')
 if destination.exists():
     sys.exit(0)
 destination.parent.mkdir(exist_ok=True)

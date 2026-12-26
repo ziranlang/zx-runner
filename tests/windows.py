@@ -14,7 +14,7 @@ def registered(key):
 
 
 for _ in range(2):
-    subprocess.run([sys.executable, 'install.py'], check=True)
+    executable = subprocess.check_output([sys.executable, 'install.py'], text=True).strip()
 identity = registered('.zx')
 assert identity == 'org.ziran_lang.zx'
 command = registered(identity + r'\shell\open\command')
@@ -25,3 +25,4 @@ result = subprocess.run(command.replace('%1', str(program)), check=True,
                         capture_output=True, timeout=20)
 assert result.stdout.strip() == b'Hello World', result
 print('PASS Windows install, icon, association and execution')
+subprocess.run([sys.executable, 'tests/console.py', executable], check=True)

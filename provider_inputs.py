@@ -17,8 +17,9 @@ def dependencies(args):
     del command[output:output + 2]
     result = subprocess.check_output([*command, '-MM', '-MT', 'provider'], text=True)
     for path in args[:split] + shlex.split(result.replace('\\\n', ' ')):
-        if path != 'provider:' and not os.path.isabs(path):
-            print(os.path.normpath(path))
+        path = os.path.normpath(path)
+        if path != 'provider:' and not os.path.isabs(path) and not path.startswith('build/'):
+            print(path)
 
 
 def git(root, *args):
@@ -31,8 +32,17 @@ def lock():
     files = subprocess.check_output([
         'tools/native-env', 'make', '-Bs', '--no-print-directory', '-j1',
         'FRONTEND_MAKEFILES=', 'STEADY=python3 zx-runner/provider_inputs.py $^ --',
-        'PUBLISH=:', 'linux-providers'], cwd=sdk, text=True).splitlines()
-    files.append('tools/build-steady.sh')
+        'PUBLISH=:', 'linux-providers', 'runner-driver-inputs'], cwd=sdk, text=True).splitlines()
+    files.extend(subprocess.check_output([
+        'tools/native-env', 'make', '-s', '--no-print-directory', '-j1', '-W', 'Makefile',
+        'FRONTEND_MAKEFILES=',
+        'WINDOWS_CC=python3 zx-runner/provider_inputs.py $^ -- $(or $(ZIRAN_WINDOWS_CC),x86_64-w64-mingw32-gcc)',
+        'runner-windows'], cwd=sdk, text=True).splitlines())
+    files.extend(['tools/build-steady.sh', 'tools/desktop.py', 'site/assets/logo-capybara.png',
+                  'src/compiler/tools/cache-retain.c',
+                  'src/compiler/driver/cache_retention.h'])
+    files.extend(str(path.relative_to(sdk)) for path in (sdk / 'tools/windows').iterdir()
+                 if path.is_file())
     runtime = git(sdk, 'rev-parse', f'{revision}:zx-runtime').decode().strip()
     shared = json.loads(git(sdk / 'zx-runtime', 'show', f'{runtime}:dependencies.json'))
     pins, links = {}, {}
@@ -61,6 +71,9 @@ def lock():
         else:
             pin['files'][path] = digest
     pins = {name: pin for name, pin in pins.items() if pin['files']}
+    for name, pin in pins.items():
+        if name in MOUNTS or len(pin['files']) <= 8:
+            pin['sparse'] = True
     Path(__file__).with_name('providers.json').write_text(json.dumps(
         {'runtime': runtime, 'modules': pins, 'links': links}, sort_keys=True, indent=2) + '\n')
 
