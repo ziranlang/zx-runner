@@ -26,7 +26,7 @@ check: build/zx-console
 
 .PHONY: apple-spec apple
 apple-spec:
-	python3 apple/project.py $(PROVIDERS)
+	python3 apple/project.py $(or $(wildcard $(PROVIDERS)-apple),$(PROVIDERS))
 apple: apple-spec
 	xcodegen generate --spec Runner.json
 
@@ -37,9 +37,9 @@ ifneq ($(filter $(HOST_TARGETS),$(MAKECMDGOALS)),)
 PROVIDERS := .deps/hosts-$(shell python3 -c 'from profile_data import ROOT, digest; print(digest(ROOT / "providers.json")[:16])' )-$(REVISION)$(if $(SDK),-local)
 endif
 .PHONY: $(HOST_TARGETS)
-$(RESTORES): restore-hosts
-restore-hosts: $(if $(SDK),,restore)
-	python3 providers.py $(RUNTIME) $(PROVIDERS) $(if $(SDK),--sdk $(SDK))
+$(filter-out restore-apple,$(RESTORES)): restore-hosts
+restore-hosts restore-apple: $(if $(SDK),,restore)
+	python3 providers.py $(RUNTIME) $(PROVIDERS)$(if $(filter restore-apple,$@),-apple --apple) $(if $(SDK),--sdk $(SDK))
 
 HOST_BUILD = $(MAKE) -C $(PROVIDERS) FRONTEND_MAKEFILES= RUNNER_STANDALONE=1 BUILD_DIR=$(abspath build)
 linux pack-linux:

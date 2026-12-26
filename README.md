@@ -97,7 +97,7 @@ This downloads the pinned public ZX runtime and its locked dependencies once. Fu
 
 ### Native macOS and iOS apps
 
-On a Mac with Xcode, install XcodeGen and Pillow. Use Python 3.12+ for the dependency restore.
+On a Mac with Xcode, install XcodeGen and Pillow. Use Python 3.12+ for the dependency restore. The Apple restore requests the portable runtime, UI sources, their headers and the shared logo. It skips the compiler and the other platforms’ host packages.
 
 ```sh
 brew install xcodegen

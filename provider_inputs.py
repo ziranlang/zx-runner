@@ -28,6 +28,16 @@ def git(root, *args):
     return subprocess.check_output(['git', '-C', root, *args])
 
 
+def apple_headers(sdk, units):
+    # Discover the transitive C includes with the same portable view configuration.
+    # Framework imports stay in Objective-C, outside the portable source graph.
+    args = ['--', 'cc', '-std=gnu11', '-Isrc', '-Izx-runner/native', '-DZX_PORTABLE',
+            '-DZX_EMBEDDED_VIEW', '-o', '/dev/null', *units, 'zx-runner/native/display.c',
+            'zx-runner/native/console.c', 'zx-runner/tests/display.c', 'zx-runner/apple/Provider.h']
+    return sorted(path for path in set(dependencies(args, sdk)).difference(units)
+                  if not path.startswith(('zx-runner/', 'zx-runtime/', 'spec/zx-spec/')))
+
+
 def lock():
     sdk = Path(__file__).resolve().parent.parent
     revision = git(sdk, 'rev-parse', 'HEAD').decode().strip()
@@ -68,7 +78,8 @@ def lock():
         'tools/native-env', 'make', '-s', '--no-print-directory', '-j1',
         'FRONTEND_MAKEFILES=', 'runner-apple-sources'], cwd=sdk, text=True).splitlines()
     files.extend(apple)
-    files.extend(['src/platform/gpu/controls.h', 'src/ui/image_draw.h'])
+    headers = apple_headers(sdk, apple)
+    files.extend(headers)
     web = web_build.record(sdk, files)
     files.extend(git(sdk, 'ls-tree', '-r', '--name-only', revision, 'src/platform/web',
                      'src/zx/compiled.c', 'src/zx/wasm', 'src/zx/format.ts', 'src/zx/opcodes.ts', 'src/zx/reader.ts',
@@ -105,7 +116,8 @@ def lock():
         if name in MOUNTS or len(pin['files']) <= 8:
             pin['sparse'] = True
     Path(__file__).with_name('providers.json').write_text(json.dumps(
-        {'runtime': runtime, 'modules': pins, 'links': links, 'android': android, 'web': web, 'apple': apple}, sort_keys=True, indent=2) + '\n')
+        {'runtime': runtime, 'modules': pins, 'links': links, 'android': android, 'web': web, 'apple': apple,
+         'apple_headers': sorted(set(headers).difference(links))}, sort_keys=True, indent=2) + '\n')
 
 
 if __name__ == '__main__':

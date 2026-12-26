@@ -13,11 +13,22 @@ runner = ROOT
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('runtime', type=Path)
 parser.add_argument('destination', type=Path)
+parser.add_argument('--apple', action='store_true', help='restore only portable renderer dependencies')
 parser.add_argument('--sdk', type=Path, help='link the existing development sources in place')
 args = parser.parse_args()
 runtime = args.runtime.resolve()
 destination = args.destination.resolve()
 lock = locked_inputs()
+if args.apple:
+    wanted = {*lock['apple'], *lock['apple_headers'], 'site/assets/logo-capybara.png'}
+    for name, pin in list(lock['modules'].items()):
+        mount = Path(MOUNTS.get(name, 'modules/' + name))
+        pin['files'] = {path: digest for path, digest in pin['files'].items()
+                        if str(mount / path) in wanted}
+        if not pin['files']:
+            del lock['modules'][name]
+        else:
+            pin['sparse'] = True
 if not args.sdk and runtime.name != 'zx-runtime-' + lock['runtime']:
     sys.exit('Regenerate providers.json for this runtime revision')
 if destination.parent != runner / '.deps' or not destination.name.startswith('hosts-'):
@@ -42,6 +53,8 @@ with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         subprocess.run([sys.executable, runtime / 'restore.py', '--manifest', manifest],
                        cwd=root, check=True)
     for name, mount in MOUNTS.items():
+        if name not in lock['modules']:
+            continue
         folder = modules / name
         (root / mount).mkdir(parents=True, exist_ok=True)
         for item in folder.iterdir():
@@ -56,6 +69,7 @@ with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.symlink_to(link)
     # Compiler include roots can be empty when a service uses only SDK sources.
-    for directory in lock['web']['linked']['includes']:
-        (root / directory).mkdir(parents=True, exist_ok=True)
+    if not args.apple:
+        for directory in lock['web']['linked']['includes']:
+            (root / directory).mkdir(parents=True, exist_ok=True)
     root.rename(destination)

@@ -3,7 +3,7 @@
 ## [Unreleased]
 - Update installed web runners when host assets change and keep active programs on their matching version.
 - Preserve custom Linux launcher actions and translations on upgrade and leave unrelated launch commands untouched.
-- Open interactive graphical ZX documents in the macOS and iOS source builds with the shared renderer.
+- Open interactive graphical ZX documents on macOS and iOS from a smaller source restore using the shared renderer.
 - Build and package the Linux, Windows, Android and web runners from shared sources without an SDK checkout.
 - List and call library exports on desktop, in the standalone console and in the native iOS app.
 - Open ZX programs directly on Linux, Windows, Android and the web with installable, self-contained host packages.
