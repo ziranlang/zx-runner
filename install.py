@@ -112,8 +112,8 @@ def main():
         print(install('web', args.web) / 'zx-runner.html')
         return
     if sys.platform == 'darwin':
-        if platform.machine().lower() != 'arm64':
-            parser.error('The bundled Mac app requires Apple silicon. Use make apple for Intel Macs.')
+        if platform.machine().lower() not in ('arm64', 'x86_64'):
+            parser.error('The bundled Mac app needs Apple silicon or Intel x86-64.')
         host = install('macos', Path.home() / 'Applications/ZX Runner')
         app = host / 'ZX Runner.app'
         subprocess.run(['/System/Library/Frameworks/CoreServices.framework/Frameworks/'
