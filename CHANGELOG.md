@@ -5,3 +5,4 @@
 - Build the console runner directly from the shared runtime without the SDK.
 - Open console programs from Finder and Files with the native Mac and iOS targets.
 - Install the Apple silicon app with Finder or the per-user installer.
+- Android asks before running documents sent by other apps and keeps the current program when cancelled.

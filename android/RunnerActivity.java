@@ -1,5 +1,7 @@
 package com.ziran.app;
 
+import android.app.AlertDialog;
+import android.content.ContentResolver;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -36,6 +38,7 @@ public final class RunnerActivity extends ZxActivity {
     private TextView output;
     private Button call;
     private boolean active;
+    private Uri document;
     private final Runnable next = () -> step(null, null);
 
     @Override
@@ -52,7 +55,7 @@ public final class RunnerActivity extends ZxActivity {
                               .setType("*/*");
             startActivityForResult(pick, registerResult((code, data) -> {
                 if (code == RESULT_OK && data != null && data.getData() != null) {
-                    replaceImage(data);
+                    replaceImage(data.getData());
                 }
             }));
         });
@@ -66,9 +69,15 @@ public final class RunnerActivity extends ZxActivity {
         setContentView(panel);
         Uri uri =
             state == null ? getIntent().getData() : state.getParcelable("zx.document");
-        getIntent().setData(uri);
-        if (uri != null) {
-            output.setText("Loading…");
+        if (uri == null) {
+            return;
+        }
+        if (state == null) {
+            // Other apps can send VIEW intents. Only run these after a user action.
+            getIntent().setData(null);
+            confirmExternal(uri);
+        } else {
+            document = uri;
             new Thread(() -> {
                 try {
                     ByteBuffer image = readImage(uri);
@@ -78,6 +87,18 @@ public final class RunnerActivity extends ZxActivity {
                 }
             }, "ZX document").start();
         }
+    }
+
+    private void confirmExternal(Uri uri) {
+        if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
+            return;
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("Run this program?")
+            .setMessage("Run only trusted files. The current program will close.")
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton("Run", (dialog, button) -> replaceImage(uri))
+            .show();
     }
 
     private ByteBuffer readImage(Uri uri) throws IOException {
@@ -181,11 +202,11 @@ public final class RunnerActivity extends ZxActivity {
     @Override
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        state.putParcelable("zx.document", getIntent().getData());
+        state.putParcelable("zx.document", document);
     }
 
-    private void replaceImage(Intent document) {
-        getIntent().setData(document.getData());
+    private void replaceImage(Uri document) {
+        this.document = document;
         recreate();
     }
 
@@ -193,14 +214,14 @@ public final class RunnerActivity extends ZxActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (intent.getData() != null) {
-            replaceImage(intent);
+            confirmExternal(intent.getData());
         }
     }
 
     @Override
     void closeProgram() {
-        if (getIntent().getData() != null) {
-            replaceImage(new Intent());
+        if (document != null) {
+            replaceImage(null);
         } else {
             super.closeProgram();
         }
