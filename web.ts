@@ -12,6 +12,31 @@ declare global {
   }
 }
 
+// File handles may resolve out of order. Keep the active guest alive until a
+// newer selection is readable, and ignore late results after navigation.
+export function fileSelection(
+  load: (source: File | URL) => void,
+  fail: (error: unknown) => void
+) {
+  let latest = 0;
+  return async (source?: File | URL | FileSystemFileHandle) => {
+    const id = ++latest;
+    if (!source) {
+      return;
+    }
+    try {
+      const file = "getFile" in source ? await source.getFile() : source;
+      if (id === latest) {
+        load(file);
+      }
+    } catch (error) {
+      if (id === latest) {
+        fail(error);
+      }
+    }
+  };
+}
+
 export function install(open: Open) {
   window.openZx = (bytes, write) => open(new Uint8Array(bytes), write);
   if (location.hash === "#guest") {
@@ -182,18 +207,17 @@ export function install(open: Open) {
     setConsumer: (open: (event: { files: FileSystemFileHandle[] }) => void) => void;
   };
   const queue = (window as Window & { launchQueue?: Queue }).launchQueue;
-  queue?.setConsumer(async ({ files }) => {
+  const select = fileSelection(load, (error) => {
+    status.textContent = String(error);
+  });
+  queue?.setConsumer(({ files }) => {
     if (files.length) {
-      try {
-        load(await files[0].getFile());
-      } catch (error) {
-        status.textContent = String(error);
-      }
+      void select(files[0]);
     }
   });
   picker.onchange = () => {
     if (picker.files?.length) {
-      load(picker.files[0]);
+      void select(picker.files[0]);
       picker.value = "";
     }
   };
@@ -201,17 +225,18 @@ export function install(open: Open) {
   window.ondrop = (event) => {
     event.preventDefault();
     if (event.dataTransfer?.files.length) {
-      load(event.dataTransfer.files[0]);
+      void select(event.dataTransfer.files[0]);
     }
   };
   window.addEventListener("pagehide", (event) => {
     if (!event.persisted) {
+      void select();
       generation++;
       close();
     }
   });
   const image = new URL(location.href).searchParams.get("image");
   if (image) {
-    load(new URL(image, document.baseURI));
+    void select(new URL(image, document.baseURI));
   }
 }

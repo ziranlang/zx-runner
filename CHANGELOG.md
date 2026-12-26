@@ -1,7 +1,7 @@
 # Changelog
 
 ## [Unreleased]
-- Update installed web runners when host assets change and keep active programs on their matching version.
+- Keep the newest web file selection when reads finish out of order and update cached assets without interrupting running programs.
 - Preserve custom Linux launcher actions and translations on upgrade and leave unrelated launch commands untouched.
 - Open graphical programs in the bundled universal Mac app and the iOS source target using the shared ZX renderer.
 - Build and package the Linux, Windows, Android and web runners from shared sources without an SDK checkout.

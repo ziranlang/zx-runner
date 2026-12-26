@@ -7,6 +7,37 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { runInNewContext } from "node:vm";
 
+import { fileSelection } from "../web.ts";
+
+const opened = [];
+const errors = [];
+const select = fileSelection(
+  (file) => opened.push(file),
+  (error) => errors.push(error)
+);
+const slow = Promise.withResolvers();
+const stale = select({ getFile: () => slow.promise });
+const picked = new File([""], "picked.zx");
+await select(picked);
+slow.resolve(new File([""], "late.zx"));
+await stale;
+const cancelled = Promise.withResolvers();
+const pending = select({ getFile: () => cancelled.promise });
+await select();
+cancelled.reject(Error("stale error"));
+await pending;
+const denied = Error("permission denied");
+await select({
+  getFile: async () => {
+    throw denied;
+  }
+});
+const direct = new File([""], "direct.zx");
+await select({ getFile: async () => direct });
+assert.deepEqual(opened, [picked, direct]);
+assert.deepEqual(errors, [denied]);
+console.log("PASS direct file launches, selection order and cancelled reads");
+
 const dir = mkdtempSync(join(tmpdir(), "zx-web-"));
 try {
   const page = execFileSync("python3", ["install.py", "--web", dir], {
@@ -17,6 +48,10 @@ try {
   const scope = "https://localhost/runner/";
   const url = (path) => new URL(path, scope).href;
   const manifest = JSON.parse(read("runner.webmanifest"));
+  assert.equal(url(manifest.file_handlers[0].action), url(manifest.start_url));
+  assert.deepEqual(manifest.file_handlers[0].accept["application/x-ziran-bundle"], [
+    ".zx"
+  ]);
   const listeners = new Map();
   const stored = new Map();
   const legacy = `zx-runner:${scope}`;
