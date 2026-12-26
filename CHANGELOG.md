@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Update installed web runners when host assets change and keep active programs on their matching version.
 - Preserve custom Linux launcher actions and translations on upgrade and leave unrelated launch commands untouched.
 - Open interactive graphical ZX documents in the macOS and iOS source builds with the shared renderer.
 - Build and package the Linux, Windows, Android and web runners from shared sources without an SDK checkout.

@@ -35,7 +35,13 @@ else:
         files.append(root / 'runner.webmanifest')
         worker = output_dir / 'offline.js'
         assets = json.dumps([p.name for p in files])
-        worker.write_text(f'const assets = {assets};\n' + (root / 'offline.js').read_text())
+        # A changed host must change the worker itself for browser update detection.
+        build = hashlib.sha256(assets.encode())
+        for asset in files:
+            with asset.open('rb') as stream:
+                build.update(hashlib.file_digest(stream, 'sha256').digest())
+        worker.write_text(f'const assets = {assets};\nconst build = "{build.hexdigest()}";\n' +
+                          (root / 'offline.js').read_text())
         files.append(worker)
     if target.startswith('windows-'):
         from PIL import Image

@@ -19,6 +19,10 @@ try {
   const manifest = JSON.parse(read("runner.webmanifest"));
   const listeners = new Map();
   const stored = new Map();
+  const legacy = `zx-runner:${scope}`;
+  const unrelated = `${legacy}other/#unrelated`;
+  const names = new Set([legacy, `${legacy}#previous`, unrelated]);
+  let active;
   const cache = {
     async addAll(files) {
       for (const file of files) {
@@ -35,7 +39,15 @@ try {
       registration: { scope },
       addEventListener: (event, handler) => listeners.set(event, handler)
     },
-    caches: { open: async () => cache },
+    caches: {
+      open: async (name) => {
+        names.add(name);
+        active = name;
+        return cache;
+      },
+      keys: async () => [...names],
+      delete: async (name) => names.delete(name)
+    },
     fetch: () => assert.fail("unexpected network access")
   });
   let ready;
@@ -45,6 +57,15 @@ try {
     }
   });
   await ready;
+  assert.equal(names.size, 4);
+  assert(active.startsWith(`${legacy}#`));
+  listeners.get("activate")({
+    waitUntil: (promise) => {
+      ready = promise;
+    }
+  });
+  await ready;
+  assert.deepEqual(names, new Set([unrelated, active]));
   const request = (path, method = "GET") => {
     let response;
     listeners.get("fetch")({
@@ -82,7 +103,15 @@ try {
   });
   session.dispose();
   assert.equal(output.trim(), "Hello World");
-  console.log("PASS worker routing, cached assets, guest execution and disposal");
+  const library = await open(readFileSync("tests/library.zx"), () => {});
+  assert(library.library);
+  assert.deepEqual(library.names, ["add"]);
+  assert.equal(await library.call("add", [19, 23]), 42);
+  library.dispose();
+  await assert.rejects(open(new Uint8Array([0, 1, 2]), () => {}));
+  console.log(
+    "PASS worker upgrades, offline assets, guest execution, library calls and malformed inputs"
+  );
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
