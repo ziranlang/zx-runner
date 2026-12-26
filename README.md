@@ -20,6 +20,10 @@ Double-click a `.zx` file or open **ZX Runner** in the applications menu to choo
 
 Run `py -3.11 install.py` with Python 3.11 or newer, or use `python install.py` with that interpreter on PATH. The installer registers `.zx` for your account. If Windows already has a preferred app, use **Open with** and select the printed executable. For portable use, extract `hosts/windows-x86_64.zip` and drag a program onto `ziran-run.exe`. Keep its DLLs and license notices together.
 
+## Mac with Apple silicon
+
+Extract [macos.zip](hosts/macos.zip) and drag **ZX Runner.app** into Applications, or run `python3 install.py` with Python 3.11+. The app handles console `.zx` documents on macOS 13+. This development build is ad hoc signed and has not been notarized. For a local signed build or Intel Mac, follow the Xcode instructions below.
+
 ## Android
 
 Install [zx-runner.apk](hosts/zx-runner.apk) on ARMv7 or ARM64 and tap **Open .zx**. The document picker also works with providers that return a stream. The APK is a development build. Android supports console and Canvas programs with the included provider profile.

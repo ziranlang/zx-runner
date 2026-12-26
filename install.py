@@ -90,8 +90,13 @@ def install(target, base):
     if not host.exists():
         with tempfile.TemporaryDirectory(dir=base) as tmp:
             stage = Path(tmp) / 'host'
-            with zipfile.ZipFile(archive) as bundle:
-                bundle.extractall(stage)
+            if target == 'macos':
+                subprocess.run(['ditto', '-x', '-k', archive, stage], check=True)
+                subprocess.run(['codesign', '--verify', '--deep', '--strict',
+                                stage / 'ZX Runner.app'], check=True)
+            else:
+                with zipfile.ZipFile(archive) as bundle:
+                    bundle.extractall(stage)
             if target.startswith('linux-'):
                 for name in ('ziran-run', 'zx-runner'):
                     (stage / name).chmod(0o755)
@@ -105,6 +110,15 @@ def main():
     args = parser.parse_args()
     if args.web:
         print(install('web', args.web) / 'zx-runner.html')
+        return
+    if sys.platform == 'darwin':
+        if platform.machine().lower() != 'arm64':
+            parser.error('The bundled Mac app requires Apple silicon. Use make apple for Intel Macs.')
+        host = install('macos', Path.home() / 'Applications/ZX Runner')
+        app = host / 'ZX Runner.app'
+        subprocess.run(['/System/Library/Frameworks/CoreServices.framework/Frameworks/'
+                        'LaunchServices.framework/Support/lsregister', '-f', app], check=True)
+        print(app)
         return
     if platform.machine().lower() not in ('x86_64', 'amd64') or sys.platform not in ('linux', 'win32'):
         parser.error('Use --web for this system or install hosts/zx-runner.apk on Android')
