@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #include "../src/zx/shared_image.h"
 #include <assert.h>
+#include <dirent.h>
 #include <signal.h>
 #include <sys/resource.h>
 #include <sys/wait.h>
@@ -42,6 +43,33 @@ static void consumer(ino_t expected, char value, int seal, int reuse) {
     close(held);
   }
   close(result);
+}
+
+static int entries(const char *path) {
+  DIR *dir = opendir(path);
+  assert(dir);
+  int count = 0;
+  while (readdir(dir)) {
+    count++;
+  }
+  assert(!closedir(dir));
+  return count;
+}
+
+static void check_cycles(ino_t first) {
+  int fds = entries("/proc/self/fd"), tasks = entries("/proc/self/task");
+  for (int i = 0; i < 100; i++) {
+    consumer(first, 'a', 1, 1);
+    consumer(first, 'b', 1, 0);
+    assert(entries("/proc/self/fd") == fds && entries("/proc/self/task") == tasks);
+    FILE *maps = fopen("/proc/self/maps", "r");
+    assert(maps);
+    char line[4096];
+    while (fgets(line, sizeof line, maps)) {
+      assert(!strstr(line, "memfd:ziran-image"));
+    }
+    assert(feof(maps) && !fclose(maps));
+  }
 }
 
 static void peers(ino_t expected, int count) {
@@ -96,6 +124,7 @@ int main(void) {
   assert(!kill(child, SIGSTOP));
   int stopped;
   assert(waitpid(child, &stopped, WUNTRACED) == child && WIFSTOPPED(stopped));
+  check_cycles(first);
   peers(first, 2);
   peers(first, 5);
   peers(first, 10);
@@ -148,5 +177,6 @@ int main(void) {
   close(held);
   close(index);
   consumer(first, 'a', 1, 0);
-  puts("PASS sealed reuse, private mismatch, disable, producer death and last close");
+  puts(
+      "PASS 100 reuse/mismatch cycles, stalled peers, rollback, death and replacement");
 }
