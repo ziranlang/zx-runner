@@ -72,6 +72,57 @@ static void check_cycles(ino_t first) {
   }
 }
 
+/* Exhaust each descriptor acquisition in turn while an eligible peer is live.
+   The two directory/index opens overlap. After the directory closes its slot
+   can be reused by the local duplicate, then the peer pin and read handle. */
+static void descriptor_pressure(ino_t first) {
+  struct rlimit limit;
+  assert(!getrlimit(RLIMIT_NOFILE, &limit));
+  int fds = entries("/proc/self/fd");
+  for (int available = 0; available <= 4; available++) {
+    int local = snapshot('a', 1), index = -1, held = -1;
+    ino_t original = identity(local);
+    int slots[5];
+    for (int i = 0; i <= available; i++) {
+      slots[i] = dup(local);
+      assert(slots[i] >= 3);
+    }
+    struct rlimit low = {(rlim_t)slots[available], limit.rlim_max};
+    for (int i = 0; i <= available; i++) {
+      assert(!close(slots[i]));
+    }
+    assert(!setrlimit(RLIMIT_NOFILE, &low));
+    int result = shared_image(local, "app.zx", &index, &held);
+    assert(!setrlimit(RLIMIT_NOFILE, &limit));
+    if (available < 4) {
+      assert(result == local && identity(result) == original);
+      assert(index == -1 && held == -1);
+    } else {
+      assert(identity(result) == first && index >= 3 && held >= 3);
+      assert(!close(index) && !close(held));
+    }
+    char last;
+    assert(pread(result, &last, 1, SIZE - 1) == 1 && last == 'a');
+    assert(!close(result) && entries("/proc/self/fd") == fds);
+  }
+}
+
+static void private_index(ino_t first) {
+  const char *index = "ziran/image-locks", *other = "ziran/other";
+  struct stat st;
+  assert(!stat(index, &st) && S_ISREG(st.st_mode) && !st.st_size &&
+         !(st.st_mode & 077));
+  assert(!chmod(index, 0644));
+  consumer(first, 'a', 1, 0);
+  assert(!chmod(index, 0600) && !link(index, other));
+  consumer(first, 'a', 1, 0);
+  assert(!unlink(other) && !rename(index, other) && !symlink("other", index));
+  consumer(first, 'a', 1, 0);
+  assert(!unlink(index) && !rename(other, index));
+  assert(!stat(index, &st) && !st.st_size && st.st_nlink == 1);
+  consumer(first, 'a', 1, 1);
+}
+
 static void peers(ino_t expected, int count) {
   int start[2];
   assert(!pipe(start));
@@ -132,14 +183,8 @@ int main(void) {
   assert(!chmod("ziran", 0755));
   consumer(first, 'a', 1, 0);
   assert(!chmod("ziran", 0700));
-  struct rlimit limit;
-  assert(!getrlimit(RLIMIT_NOFILE, &limit));
-  int probe = snapshot('a', 1), idx = -1, hold = -1;
-  struct rlimit low = {3, limit.rlim_max};
-  assert(!setrlimit(RLIMIT_NOFILE, &low));
-  assert(shared_image(probe, "app.zx", &idx, &hold) == probe && hold == -1);
-  assert(!setrlimit(RLIMIT_NOFILE, &limit));
-  close(probe);
+  private_index(first);
+  descriptor_pressure(first);
   consumer(first, 'b', 1, 0);
   consumer(first, 'a', 0, 0);
   assert(!unsetenv("ZIRAN_SHARE_IMAGE"));
