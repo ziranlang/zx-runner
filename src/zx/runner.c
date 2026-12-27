@@ -796,8 +796,10 @@ void zx_run_providers_prepare(ZxRuntime *r, RunProviders providers) {
    * serves them. */
   if (!providers.needs_html) {
     zx_ui_timers_install(r);
-    zx_run_timers_take(&zx_ui_timers);
   }
+  /* The dynamic view can bind its timer references to the executable's
+   * symbol even when dlsym(view, ...) returns the provider's own slot. */
+  zx_run_timers_take(&zx_ui_timers);
   /* Headless apps can supply a platform for UI-dependent host services. */
   for (size_t i = 0; i < providers.count; i++) {
     if (providers.libraries[i].ui) {
