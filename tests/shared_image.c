@@ -1,11 +1,29 @@
 /* Compile on Linux and run in an empty private temporary directory. */
 #define _GNU_SOURCE
-#include "../src/zx/shared_image.h"
 #include <assert.h>
 #include <dirent.h>
+#include <errno.h>
+#include <sys/mman.h>
 #include <signal.h>
 #include <sys/resource.h>
 #include <sys/wait.h>
+
+/* Fail one of the two comparison mappings, without starving the test process
+   or changing the limits of other launches. All other mappings are real. */
+static int fail_mapping, mapping_calls;
+
+static void *test_mapping(void *address, size_t length, int protection, int flags,
+                          int fd, off_t offset) {
+  if (fail_mapping && ++mapping_calls == fail_mapping) {
+    errno = ENOMEM;
+    return MAP_FAILED;
+  }
+  return mmap(address, length, protection, flags, fd, offset);
+}
+
+#define mmap test_mapping
+#include "../src/zx/shared_image.h"
+#undef mmap
 
 enum { SIZE = 512 * 1024 };
 
@@ -37,6 +55,12 @@ static void consumer(ino_t expected, char value, int seal, int reuse) {
     assert(held >= 3 && (fcntl(result, F_GETFL) & O_ACCMODE) == O_RDONLY);
     assert(fcntl(result, F_GETFD) & FD_CLOEXEC);
   }
+  if (fail_mapping) {
+    assert(index == -1 && held == -1 && result == local);
+    char byte;
+    assert(pread(result, &byte, 1, SIZE - 1) == 1 && byte == value);
+    assert(sealed_snapshot(result, SIZE));
+  }
   if (held >= 0) {
     assert((fcntl(index, F_GETFD) & FD_CLOEXEC) && (fcntl(held, F_GETFD) & FD_CLOEXEC));
     close(index);
@@ -56,19 +80,36 @@ static int entries(const char *path) {
   return count;
 }
 
+static void no_comparison_maps(void) {
+  FILE *maps = fopen("/proc/self/maps", "r");
+  assert(maps);
+  char line[4096];
+  while (fgets(line, sizeof line, maps)) {
+    assert(!strstr(line, "memfd:ziran-image"));
+  }
+  assert(feof(maps) && !fclose(maps));
+}
+
+static void mapping_pressure(ino_t first) {
+  int fds = entries("/proc/self/fd");
+  for (int at = 1; at <= 2; at++) {
+    mapping_calls = 0;
+    fail_mapping = at;
+    consumer(first, 'a', 1, 0);
+    fail_mapping = 0;
+    assert(mapping_calls >= at && entries("/proc/self/fd") == fds);
+    no_comparison_maps();
+    consumer(first, 'a', 1, 1);
+  }
+}
+
 static void check_cycles(ino_t first) {
   int fds = entries("/proc/self/fd"), tasks = entries("/proc/self/task");
   for (int i = 0; i < 100; i++) {
     consumer(first, 'a', 1, 1);
     consumer(first, 'b', 1, 0);
     assert(entries("/proc/self/fd") == fds && entries("/proc/self/task") == tasks);
-    FILE *maps = fopen("/proc/self/maps", "r");
-    assert(maps);
-    char line[4096];
-    while (fgets(line, sizeof line, maps)) {
-      assert(!strstr(line, "memfd:ziran-image"));
-    }
-    assert(feof(maps) && !fclose(maps));
+    no_comparison_maps();
   }
 }
 
@@ -185,6 +226,7 @@ int main(void) {
   assert(!chmod("ziran", 0700));
   private_index(first);
   descriptor_pressure(first);
+  mapping_pressure(first);
   consumer(first, 'b', 1, 0);
   consumer(first, 'a', 0, 0);
   assert(!unsetenv("ZIRAN_SHARE_IMAGE"));
@@ -222,6 +264,6 @@ int main(void) {
   close(held);
   close(index);
   consumer(first, 'a', 1, 0);
-  puts(
-      "PASS 100 reuse/mismatch cycles, stalled peers, rollback, death and replacement");
+  puts("PASS 100 reuse/mismatch cycles, mapping failures, stalled peers, rollback, "
+       "death and replacement");
 }
