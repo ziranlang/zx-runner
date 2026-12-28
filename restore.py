@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
     subprocess.run(['curl', '-fsSL', '--retry', '2', '-o', archive, url], check=True)
     with archive.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-    if digest != 'aaf8407e4a63b6b8e38b1c29cebb7122d506eacd91f89edb99b957d012e6864f':
+    if digest != '6f8e4a374c9ad3c9382855b0798ae1924b520047461c8d2ca06b172ad361d57f':
         sys.exit('Unexpected ZX runtime archive digest')
     with tarfile.open(archive) as source:
         source.extractall(tmp, filter='data')
