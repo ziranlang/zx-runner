@@ -89,7 +89,7 @@ node tests/web.mjs
 
 The SDK compiler records the build-time capability image `web-profile.zx` and its service and native inputs. The shared web publisher consumes this image when compiling the host. User programs stay outside the archive.
 
-To refresh `providers.json` from a populated SDK with the Linux, Windows cross-compilation, Android and web tools installed, run `python3 zx-runner/provider_inputs.py` at its root. This records recipe inputs and transitive includes against committed revisions. For local development, pass `SDK=.. RUNTIME=../zx-runtime` to both Make invocations to link the existing sources in place. For the private display test above, pass `--built` before the two image paths to test the freshly linked executable.
+To refresh `providers.json` from a populated SDK with the Linux, Windows cross-compilation, Android and web tools installed, run `python3 zx-runner/provider_inputs.py` at its root. This records recipe inputs and transitive includes against committed revisions. For local Linux development, run `make SDK=.. RUNTIME=../zx-runtime restore-linux` followed by `make SDK=.. RUNTIME=../zx-runtime linux`. This links the current SDK headers and build tools in place. For other targets, pass the same variables to both Make invocations. For the private display test above, pass `--built` before the two image paths to test the freshly linked executable.
 
 ### Independent console build
 

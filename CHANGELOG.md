@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Read and print long ASCII text faster on Linux x86-64.
 - Deliver HTML resize events, media query changes and animation frames in dynamically loaded Linux windows.
 - Start direct command-line images faster when only C library host functions are needed.
 - On Linux, set `ZIRAN_SHARE_IMAGE=1` to reuse identical sealed app images across launches by the same user.

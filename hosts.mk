@@ -25,7 +25,7 @@ runner-pack-windows: runner-windows
 	python3 zx-runner/pack.py windows-x86_64 $(RUNNER_WINDOWS) $(BUILD_DIR)/licenses/av_libglesv2.txt $(BUILD_DIR)/licenses/sqlite3.txt $(BUILD_DIR)/licenses/libcurl-x64.txt site/assets/logo-capybara.png
 else
 runner-pack-linux runner-pack-windows:
-	$(MAKE) -C zx-runner SDK=.. RUNTIME=../zx-runtime restore-desktop
+	$(MAKE) -C zx-runner SDK=.. RUNTIME=../zx-runtime $(patsubst runner-pack-%,restore-%,$@)
 	$(MAKE) -C zx-runner SDK=.. RUNTIME=../zx-runtime $(patsubst runner-%,%,$@)
 endif
 runner-pack-web: runner-web

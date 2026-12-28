@@ -1,5 +1,5 @@
 # Only the shared runtime and its locked modules are needed for native console hosts.
-REVISION := 7100f79dcc3b59d5672826b83bc2cd769d3951b1
+REVISION := 96e501a6a1ed6346a1e581a837d89b52a890243c
 RUNTIME ?= .deps/zx-runtime-$(REVISION)
 CC ?= cc
 CFLAGS ?= -O2
@@ -37,12 +37,13 @@ HOSTS := linux windows android web
 RESTORES := $(addprefix restore-,$(HOSTS)) restore-desktop restore-apple
 HOST_TARGETS := apple apple-spec ios install-ios display-test $(HOSTS) $(addprefix pack-,$(HOSTS)) $(RESTORES) restore-hosts
 ifneq ($(filter $(HOST_TARGETS),$(MAKECMDGOALS)),)
-PROVIDERS := .deps/hosts-$(shell python3 -c 'from profile_data import ROOT, digest; print(digest(ROOT / "providers.json")[:16])' )-$(REVISION)$(if $(SDK),-local)
+LOCAL_LINUX := $(if $(SDK),$(filter linux pack-linux restore-linux,$(MAKECMDGOALS)))
+PROVIDERS := .deps/hosts-$(shell python3 -c 'from profile_data import ROOT, digest; print(digest(ROOT / "providers.json")[:16])' )-$(REVISION)$(if $(SDK),-local)$(if $(LOCAL_LINUX),-linux)
 endif
 .PHONY: $(HOST_TARGETS)
 $(filter-out restore-apple,$(RESTORES)): restore-hosts
 restore-hosts restore-apple: $(if $(SDK),,restore)
-	python3 providers.py $(RUNTIME) $(PROVIDERS)$(if $(filter restore-apple,$@),-apple --apple) $(if $(SDK),--sdk $(SDK))
+	python3 providers.py $(RUNTIME) $(PROVIDERS)$(if $(filter restore-apple,$@),-apple --apple) $(if $(SDK),--sdk $(SDK)) $(if $(LOCAL_LINUX),--linux)
 
 HOST_BUILD = $(MAKE) -C $(PROVIDERS) FRONTEND_MAKEFILES= RUNNER_STANDALONE=1 BUILD_DIR=$(abspath build)
 linux pack-linux:
