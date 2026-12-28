@@ -315,7 +315,9 @@ static unsigned char *map_image(const char *path, size_t limit, size_t *length_o
   return bytes;
 }
 
-static void unmap_image(unsigned char *image, size_t length) { munmap(image, length); }
+static void unmap_image(unsigned char *image, size_t length) {
+  munmap(image, length);
+}
 #endif
 
 static int text_equals(const ZxValue value, const char *text) {
@@ -357,7 +359,10 @@ ZxValue zx_app_export_service(ZxRuntime *runtime, const char *id, ZxValue reques
   if (service.type != ZX_FUNCTION) {
     return zx_void();
   }
-  ZxValue answer = zx_call(runtime, service, &request, 1);
+  ZxValue answer;
+  if (!zx_protected_call(runtime, service, &request, 1, &answer)) {
+    return zx_void();
+  }
   return answer.type == ZX_STRING && answer.heap->length <= APPS_MESSAGE_LIMIT
              ? answer
              : zx_void();
@@ -1095,6 +1100,27 @@ static ZxValue apps_invoke(ZxRuntime *r, const char *application, const char *re
     unmap_image(image, length);
 #if defined(__linux__) && !defined(__ANDROID__)
     if (valid) {
+      /* The UI thread services its own listener. Waiting on that socket here
+         would time out and could dispatch the request after the caller failed.
+         Use the same verified export and recursion guard as live IPC. */
+      LiveApp *owner = r->live_app;
+      if (owner && !strcmp(owner->revision, revision)) {
+        if (owner->api != api || strcmp(owner->id, application) ||
+            !supports_ui_service(r, metadata) ||
+            !verified_running_ui(revision, ui_digest)) {
+          return zx_void();
+        }
+        ZxRoots roots = {r->roots, &request, 1};
+        r->roots = &roots;
+        ZxValue reply = active_identity(r, owner);
+        if (reply.type == ZX_STRING && !text_equals(request, "api")) {
+          apps_depth++;
+          reply = zx_app_export_service(r, owner->id, request);
+          apps_depth--;
+        }
+        r->roots = roots.parent;
+        return owner_is_current(owner) ? reply : zx_void();
+      }
       int absent = 0;
       ZxValue probe = call_live(r, revision, zx_utf8(r, "api"), 0, &absent);
       if (identity_matches(r, probe, application, api)) {
