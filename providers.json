@@ -349,6 +349,7 @@
     "src/zx/scalar_trace.h": "../../zx-runtime/src/zx/scalar_trace.h",
     "src/zx/sha256.h": "../../zx-runtime/src/zx/sha256.h",
     "src/zx/shadow_realm.h": "../../zx-runtime/src/zx/shadow_realm.h",
+    "src/zx/shared_image.h": "../../zx-runner/src/zx/shared_image.h",
     "src/zx/signatures.h": "../../spec/zx-spec/src/signatures.h",
     "src/zx/small_heap.h": "../../zx-runtime/src/zx/small_heap.h",
     "src/zx/ssa.h": "../../spec/zx-spec/src/ssa.h",
