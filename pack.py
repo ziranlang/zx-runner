@@ -51,7 +51,7 @@ else:
             source.save(icon, format='ICO', sizes=[(n, n) for n in (16, 32, 48, 64, 128, 256)])
         files.append(icon)
     if target.startswith('linux-'):
-        files.extend([root / 'zx-runner', root / 'ziran-zx.xml'])
+        files.append(root / 'ziran-zx.xml')
     files.append(root / "LICENSE")
     with zipfile.ZipFile(artifact, 'w') as archive:
         for path in files:

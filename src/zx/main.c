@@ -153,10 +153,75 @@ static void wait_us(unsigned delay) {
 #endif
 }
 
+#if defined(__linux__) && defined(ZX_STANDALONE)
+static int image_argument(const char *path) {
+  size_t length = strlen(path);
+  return length >= 3 && !strcmp(path + length - 3, ".zx");
+}
+
+/* The installed commands name this same executable. Only the chooser and
+   SDK commands need to start another process. */
+static int desktop_arguments(int *argc, char ***argv, char **picked) {
+  char **args = *argv;
+  const char *slash = strrchr(args[0], '/');
+  const char *command = slash ? slash + 1 : args[0];
+  int alias = !strcmp(command, "zx");
+  if (!alias && strcmp(command, "zx-runner")) {
+    return 1;
+  }
+  if (*argc == 1) {
+    FILE *chooser = popen("zenity --file-selection --title='Open a ZX program' "
+                          "--file-filter='ZX programs | *.zx'",
+                          "r");
+    if (!chooser) {
+      perror("zenity");
+      return -1;
+    }
+    size_t capacity = 0;
+    ssize_t length = getdelim(&picked[1], &capacity, 0, chooser);
+    if (pclose(chooser) || length <= 0) {
+      free(picked[1]);
+      return 0;
+    }
+    if (picked[1][length - 1] == '\n') {
+      picked[1][length - 1] = 0;
+    }
+    picked[0] = args[0];
+    *argv = picked;
+    *argc = 2;
+  } else if (alias && args[1][0] != '-' && !image_argument(args[1])) {
+    if (*argc >= 3 && !strcmp(args[1], "run") && image_argument(args[2])) {
+      args[1] = args[0];
+      *argv = args + 1;
+      --*argc;
+    } else {
+      args[0] = "ziran";
+      execvp(args[0], args);
+      perror("ziran");
+      return -1;
+    }
+  }
+  const char *identity = getenv("ZIRAN_DESKTOP_ID");
+  if (!identity || !*identity) {
+    setenv("ZIRAN_DESKTOP_ID", "org.ziran_lang.zx", 1);
+  }
+  return 1;
+}
+#endif
+
 #ifdef _WIN32
 static int ziran_main(int argc, char **argv) {
 #else
 int main(int argc, char **argv) {
+#endif
+#if defined(__linux__) && defined(ZX_STANDALONE)
+  char *picked[3] = {0};
+  if (argc > 0) {
+    int ready = desktop_arguments(&argc, &argv, picked);
+    if (ready <= 0) {
+      return ready < 0 ? 1 : 0;
+    }
+  }
 #endif
   ZxRuntime runtime = {0};
   ZxLaunchArgs launch = zx_launch_args(argc, argv);

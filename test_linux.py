@@ -71,6 +71,11 @@ else:
     repaired = entry.read_text()
     assert repaired.endswith(action) and 'Name[fr]=Lecteur ZX\n' in repaired
     binary = program.with_name('zx-runner')
+    # A direct launch must not need external path utilities or an SDK.
+    assert binary.samefile(binary.resolve().with_name('ziran-run'))
+    for direct in ([program, hello], [program, 'run', hello], [binary, hello]):
+        assert subprocess.check_output(direct, env=dict(os.environ, PATH='')).strip() == b'Hello World'
+    print('PASS native launcher and zx run without PATH utilities')
     legacy = home / '.local/share/ziran/bootstrap/build/bin/zx'
     sdk = home / 'SDK directory/ziran'
     for old, command in [(legacy, f'{legacy} %f'),

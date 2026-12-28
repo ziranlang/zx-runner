@@ -111,8 +111,8 @@ def install(target, base):
                 with zipfile.ZipFile(archive) as bundle:
                     bundle.extractall(stage)
             if target.startswith('linux-'):
-                for name in ('ziran-run', 'zx-runner'):
-                    (stage / name).chmod(0o755)
+                (stage / 'ziran-run').chmod(0o755)
+                (stage / 'zx-runner').hardlink_to(stage / 'ziran-run')
             stage.rename(host)
     return host
 
