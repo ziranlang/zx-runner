@@ -301,17 +301,9 @@ typedef struct {
   unsigned char *needed;
 } RunBindings;
 
-static int binding_named(const ZxHeap *name, const char *key) {
-  size_t i = 0;
-  while (i < name->length && key[i] && name->text[i] == (unsigned char)key[i]) {
-    i++;
-  }
-  return i == name->length && !key[i];
-}
-
 static int external_service(const RunProviders *providers, const ZxHeap *name) {
   for (size_t i = 0; i < providers->external_count; i++) {
-    if (binding_named(name, providers->external_services[i])) {
+    if (zx_name_is(name, providers->external_services[i])) {
       return 1;
     }
   }
@@ -355,7 +347,7 @@ static void require_binding(void *host, const ZxRuntime *r, uint32_t op, uint32_
   } else {
     const ZxHeap *name = r->program.strings[id].heap;
     for (int k = FIRST_SERVICE; k < PACK_COUNT; k++) {
-      if (binding_named(name, standard[k].name)) {
+      if (zx_name_is(name, standard[k].name)) {
         needed[k] = 1;
         break;
       }
