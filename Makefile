@@ -1,5 +1,5 @@
 # Only the shared runtime and its locked modules are needed for native console hosts.
-REVISION := 60fad16e4a0c1bb0dfdb87dfe8cf79659fd4894f
+REVISION := 99d2255791f6ade0f6349dafd035b70588ee1dcd
 RUNTIME ?= .deps/zx-runtime-$(REVISION)
 CC ?= cc
 CFLAGS ?= -O2
