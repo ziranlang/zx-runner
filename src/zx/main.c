@@ -226,7 +226,7 @@ int main(int argc, char **argv) {
 #endif
 #ifdef ZIRAN_POSIX_RUNNER
   /* Hide app switches from the runner parser only. Keep process argv intact. */
-  if (argc > 0 && getenv(ZIRAN_RUN_IMAGE_FD)) {
+  if (argc > 0 && (getenv(ZIRAN_RUN_IMAGE_FD) || getenv(ZIRAN_RUN_CONFIG_FD))) {
     argc = 1;
   }
 #endif

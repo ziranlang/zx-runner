@@ -1,7 +1,7 @@
 # Changelog
 
 ## [Unreleased]
-- Launch pre-opened POSIX images with application arguments isolated from runner options.
+- Launch pre-opened POSIX images and `ziran run` programs with application arguments isolated from runner options, including `--help`.
 - Load the Linux tray provider for direct ZX applications that import it.
 - Compare provider and app names in eight-character blocks on x86-64. Use AVX and batched AVX-512 for floating-point array searches on Linux x86-64. Use vector integer search, reversal, Unicode conversion and root scans from the shared runtime.
 - Recognize window.control as a desktop host operation in portable images.
