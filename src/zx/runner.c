@@ -285,6 +285,7 @@ static const RunLibrary standard[] = {
     {.name = "terminal",
      .entry = "zx_terminal_prepare",
      .path = "$ORIGIN/zx-terminal.so"},
+    {.name = "tray", .entry = "zx_tray_prepare", .path = "$ORIGIN/zx-tray.so", .ui = 1},
     {.name = "theme",
      .entry = "zx_theme_prepare",
      .path = "$ORIGIN/zx-theme.so",
