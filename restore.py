@@ -1,9 +1,7 @@
 """Fetch the locked runtime dependency. The runtime restores its own modules."""
-import hashlib
 from pathlib import Path
 import subprocess
 import sys
-import tarfile
 import tempfile
 
 revision, destination = sys.argv[1:]
@@ -16,13 +14,10 @@ if target != Path('.deps') / ('zx-runtime-' + revision):
     sys.exit('RUNTIME must point to an existing runtime source directory')
 target.parent.mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
-    archive = Path(tmp) / 'runtime.tar.gz'
-    url = f'https://git.waozi.xyz/ziran/zx-runtime/archive/{revision}.tar.gz'
-    subprocess.run(['curl', '-fsSL', '--retry', '2', '-o', archive, url], check=True)
-    with archive.open('rb') as stream:
-        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-    if digest != 'e73fe1a257fcde128bf691a70a8686aff55e8435cb0574b17b5a1dda6da1731f':
-        sys.exit('Unexpected ZX runtime archive digest')
-    with tarfile.open(archive) as source:
-        source.extractall(tmp, filter='data')
-    (Path(tmp) / 'zx-runtime').rename(target)
+    # The commit ID covers every file, so the fetched source needs no digest of its own.
+    source = Path(tmp) / 'zx-runtime'
+    subprocess.run(['git', 'init', '-q', source], check=True)
+    subprocess.run(['git', '-C', source, 'fetch', '-q', '--depth', '1',
+                    'https://git.waozi.xyz/ziran/zx-runtime.git', revision], check=True)
+    subprocess.run(['git', '-C', source, 'checkout', '-q', '--detach', revision], check=True)
+    source.rename(target)

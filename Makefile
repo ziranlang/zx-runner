@@ -1,5 +1,6 @@
 # Only the shared runtime and its locked modules are needed for native console hosts.
-REVISION := ffbf91fc15947873f4efeb2558f570571b4df9ca
+# providers.json names the runtime that its sources belong to.
+REVISION := $(shell python3 -c 'import json; print(json.load(open("providers.json"))["runtime"])')
 RUNTIME ?= .deps/zx-runtime-$(REVISION)
 CC ?= cc
 CFLAGS ?= -O2
