@@ -1,6 +1,10 @@
 #ifndef ZIRAN_RUN_CONFIG_H
 #define ZIRAN_RUN_CONFIG_H
 
+/* POSIX direct launch from an inherited image with standard providers.
+ * argv[0] names the app. All subsequent arguments belong to it. */
+#define ZIRAN_RUN_IMAGE_FD "ZIRAN_RUN_IMAGE_FD"
+
 /* Launch configuration through a descriptor: the compiler CLI hands the
  * runner a memfd with {root, libraries, imageFd} and, where it can compile the
  * busiest functions of a running program, hotCode: {digest, library, compiler}. */

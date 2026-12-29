@@ -14,6 +14,8 @@ python3 install.py
 ~/.local/bin/zx 'My program.zx'
 ```
 
+POSIX launchers can pass an open image descriptor above 2 in `ZIRAN_RUN_IMAGE_FD`. Set `argv[0]` to the application path and pass application arguments unchanged, including leading switches. The runner consumes the descriptor, clears the variable and discovers standard providers from the image. This mode cannot be combined with a launch configuration.
+
 Double-click a `.zx` file or open **ZX Runner** in the applications menu to choose a file. `zx-runner` also accepts `--exports image.zx` and `--call name '[1]' image.zx`. With Ziran installed, `zx build` and other SDK commands continue through `ziran`. Each upgrade installs a separate host directory so existing processes retain their matching providers.
 
 ## Windows x64

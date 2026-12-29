@@ -11,6 +11,7 @@
 #include "runner.h"
 #endif
 #ifdef ZIRAN_POSIX_RUNNER
+#include "run_config.h"
 #include "execution_profile.h"
 #include "trace_compiler.h"
 #include <inttypes.h>
@@ -216,11 +217,17 @@ int main(int argc, char **argv) {
 #endif
 #if defined(__linux__) && defined(ZX_STANDALONE)
   char *picked[3] = {0};
-  if (argc > 0) {
+  if (argc > 0 && !getenv(ZIRAN_RUN_IMAGE_FD)) {
     int ready = desktop_arguments(&argc, &argv, picked);
     if (ready <= 0) {
       return ready < 0 ? 1 : 0;
     }
+  }
+#endif
+#ifdef ZIRAN_POSIX_RUNNER
+  /* Hide app switches from the runner parser only. Keep process argv intact. */
+  if (argc > 0 && getenv(ZIRAN_RUN_IMAGE_FD)) {
+    argc = 1;
   }
 #endif
   ZxRuntime runtime = {0};

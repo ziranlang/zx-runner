@@ -12,13 +12,13 @@
 #include "opcodes.h"
 #include "c_service.h"
 
+#include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
 #include "platform/environment.h"
 #include "platform/files.h"
-#include <errno.h>
 #include "platform/windows/host.h"
 #include "platform/windows/providers.h"
 #else
@@ -422,10 +422,10 @@ static int direct_clib(ZxRuntime *r, const RunProviders *providers) {
 }
 #endif
 
-static RunProviders direct_providers(ZxRuntime *r, const char *image) {
+static RunProviders direct_providers(ZxRuntime *r, const char *image, int fd) {
   unsigned char needed[PACK_COUNT] = {0};
   RunProviders providers = {0};
-  read_program(r, open(image, O_RDONLY), image, &providers, needed, NULL);
+  read_program(r, fd, image, &providers, needed, NULL);
 #ifdef ZX_DIRECT_CLIB
   if (needed[PACK_NATIVE] && direct_clib(r, &providers)) {
     needed[PACK_NATIVE] = 0;
@@ -592,7 +592,31 @@ static RunProviders configured_providers(ZxRuntime *runtime, const char *configu
   return providers;
 }
 
+static void set_image_root(const char *image) {
+  char *base = parent_directory(image);
+  if (strlen(base) >= sizeof zx_app_root) {
+    zx_error("invalid application root");
+  }
+  strcpy(zx_app_root, base);
+  free(base);
+}
+
 RunProviders zx_run_image_load(ZxRuntime *runtime, int argc, char **argv) {
+#ifndef _WIN32
+  const char *inherited = getenv(ZIRAN_RUN_IMAGE_FD);
+  if (inherited) {
+    char *end;
+    errno = 0;
+    long fd = strtol(inherited, &end, 10);
+    if (!argc || !*argv[0] || getenv(ZIRAN_RUN_CONFIG) || getenv(ZIRAN_RUN_CONFIG_FD) ||
+        errno || *inherited < '0' || *inherited > '9' || *end || fd <= STDERR_FILENO ||
+        fd > INT_MAX || unsetenv(ZIRAN_RUN_IMAGE_FD)) {
+      zx_error("invalid ZX image descriptor launch");
+    }
+    set_image_root(argv[0]);
+    return direct_providers(runtime, argv[0], (int)fd);
+  }
+#endif
   /* Runner options end at the image. Remaining arguments belong to the app. */
   const char *configuration = NULL;
   int at = 1;
@@ -643,17 +667,12 @@ RunProviders zx_run_image_load(ZxRuntime *runtime, int argc, char **argv) {
   if (!image) {
     zx_error("usage: ziran-run [--config FILE] app.zx [ARGUMENT...]");
   }
-  char *base = parent_directory(image);
-  if (strlen(base) >= sizeof zx_app_root) {
-    zx_error("invalid application root");
-  }
-  strcpy(zx_app_root, base);
-  free(base);
+  set_image_root(image);
 #ifdef _WIN32
   load_image(runtime, image);
   return (RunProviders){0};
 #else
-  return direct_providers(runtime, image);
+  return direct_providers(runtime, image, open(image, O_RDONLY));
 #endif
 }
 
