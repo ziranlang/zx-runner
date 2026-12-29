@@ -16,6 +16,7 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
+#include <pthread.h>
 #ifdef _WIN32
 #include "platform/environment.h"
 #include "platform/files.h"
@@ -372,7 +373,7 @@ static void read_program(ZxRuntime *r, int fd, const char *name,
   }
   /* Launches keep the mapping resident: bodies decode on first call and a
      digest the store records as verified skips the checked decode. */
-  zx_load_image_fd(r, fd, name, &bindings);
+  zx_load_image_fd_known(r, fd, name, &bindings, providers->image_digest);
 }
 
 /* Launches normally name no provider for scalar data. Packages ship it beside
@@ -480,6 +481,17 @@ static RunProviders descriptor_providers(ZxRuntime *runtime, const char *descrip
   int image_copy = property(&r, config, "hotCode").type == ZX_VOID
                        ? -1
                        : fcntl((int)image_fd.number, F_DUPFD_CLOEXEC, 3);
+#endif
+#ifdef __linux__
+  /* The CLI hashed the bytes before it sealed them. shared_image replaces them only
+     with a sealed copy that has the same bytes. */
+  char *digest = text(&r, config, "imageDigest");
+  struct stat image_file;
+  if (strlen(digest) == 64 && !fstat((int)image_fd.number, &image_file) &&
+      sealed_snapshot((int)image_fd.number, image_file.st_size)) {
+    strcpy(providers.image_digest, digest);
+  }
+  free(digest);
 #endif
   read_program(runtime, (int)image_fd.number, "ZX image", &providers, needed, NULL);
   provide_data(runtime, &providers, needed);
@@ -904,3 +916,49 @@ void zx_run_providers_dispose(RunProviders providers) {
   }
 #endif
 }
+
+#if defined(__linux__) && !defined(__ANDROID__)
+static ZxRuntime *code_runtime;
+static pid_t code_process;
+static pthread_t code_thread;
+static char code_digest[65];
+
+/* Starts keeping machine code for the next launch, and takes what an earlier one kept.
+ * Small programs start fast enough without. ZIRAN_KEEP_CODE=0 turns this off and 1
+ * includes them. */
+void zx_run_code_begin(ZxRuntime *runtime, RunProviders *providers) {
+  const char *setting = getenv("ZIRAN_KEEP_CODE");
+  int always = setting && !strcmp(setting, "1");
+  if ((!always && runtime->program.mapped_size < 256 * 1024) ||
+      !providers->image_digest[0] || providers->aot ||
+      (setting && !strcmp(setting, "0"))) {
+    providers->image_digest[0] = 0;
+    return;
+  }
+  providers->code = zx_kept_code_open(providers->image_digest, &providers->code_size);
+  zx_code_keep(runtime, providers->code, providers->code_size);
+  /* A program can end the process itself, on any thread and also in a child. */
+  if (!atexit(zx_run_code_end)) {
+    code_runtime = runtime;
+    code_process = getpid();
+    code_thread = pthread_self();
+    strcpy(code_digest, providers->image_digest);
+  }
+}
+
+void zx_run_code_end(void) {
+  ZxRuntime *runtime = code_runtime;
+  code_runtime = NULL;
+  if (!runtime || code_process != getpid() ||
+      !pthread_equal(code_thread, pthread_self())) {
+    return;
+  }
+  const char *setting = getenv("ZIRAN_KEEP_CODE");
+  size_t size;
+  void *code = zx_code_kept(runtime, setting && !strcmp(setting, "1") ? 1 : 8, &size);
+  if (code) {
+    zx_kept_code_store(code_digest, code, size);
+    free(code);
+  }
+}
+#endif

@@ -6,8 +6,9 @@
 #define ZIRAN_RUN_IMAGE_FD "ZIRAN_RUN_IMAGE_FD"
 
 /* Launch configuration through a descriptor: the compiler CLI hands the
- * runner a memfd with {root, libraries, imageFd} and, where it can compile the
- * busiest functions of a running program, hotCode: {digest, library, compiler}. */
+ * runner a memfd with {root, libraries, imageFd, imageDigest} and, where it can compile
+ * the busiest functions of a running program, hotCode: {digest, library, compiler}.
+ * imageDigest is the SHA-256 of the image, or empty where the CLI has not made it. */
 #define ZIRAN_RUN_CONFIG_FD "ZIRAN_RUN_CONFIG_FD"
 
 /* Launch configuration through a file: packaged hosts point the runner at

@@ -14,9 +14,12 @@
 #include "sha256.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -172,6 +175,119 @@ unsigned char *zx_digest_index(const char digest[65], size_t limit, size_t *size
   }
   close(fd);
   return NULL;
+}
+
+/* Machine code that this file wrote for an image, one file for each image in the
+ * compiler cache, which trims it. The reader's identity and the image's digest come
+ * before the code. The runtime checks the code itself, only as much as a launch uses.
+ */
+enum { CODE_IDENTITY = 128, CODE_HEAD = 192 };
+
+/* Opens the folder and names the file. */
+static int code_file(const char digest[65], char reader[CODE_HEAD], char name[80],
+                     int create) {
+  static const char key[] = "ziran-kept-code-1";
+  const char *root = getenv("XDG_CACHE_HOME"), *suffix = "";
+  if (!root || *root != '/') {
+    root = getenv("HOME");
+    suffix = "/.cache";
+  }
+  char path[4096], sum[65];
+  memset(reader, 0, CODE_HEAD);
+  if (strlen(digest) != 64 || !root || *root != '/' ||
+      !reader_identity(reader, CODE_IDENTITY) ||
+      snprintf(path, sizeof path, "%s%s/ziran/native", root, suffix) >=
+          (int)sizeof path) {
+    return -1;
+  }
+  ZxSha256 hash = zx_sha256_begin();
+  zx_sha256_update(&hash, key, sizeof key);
+  zx_sha256_update(&hash, digest, 64);
+  zx_sha256_update(&hash, reader, CODE_IDENTITY);
+  zx_sha256_finish(hash, sum);
+  memcpy(reader + CODE_IDENTITY, digest, 64);
+  snprintf(name, 80, "%s.code", sum);
+  if (create) {
+    /* The user's cache folder, ours in it and the one for native code. */
+    char *native = strrchr(path, '/'), *ours = native - strlen("/ziran");
+    for (char *end = ours; end; end = end == ours ? native : NULL) {
+      *end = 0;
+      mkdir(path, 0700);
+      *end = '/';
+    }
+    mkdir(path, 0700);
+  }
+  int folder = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  struct stat st;
+  if (folder >= 0 &&
+      (fstat(folder, &st) || st.st_uid != geteuid() || (st.st_mode & 022))) {
+    close(folder);
+    return -1;
+  }
+  return folder;
+}
+
+const void *zx_kept_code_open(const char digest[65], size_t *size) {
+  char reader[CODE_HEAD], name[80];
+  int folder = code_file(digest, reader, name, 0);
+  if (folder < 0) {
+    return NULL;
+  }
+  int fd = openat(folder, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+  close(folder);
+  struct stat st;
+  if (fd < 0) {
+    return NULL;
+  }
+  char *file = MAP_FAILED;
+  if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() &&
+      !(st.st_mode & 022) && st.st_size > CODE_HEAD && st.st_size <= INT_MAX) {
+    file = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+  }
+  close(fd);
+  if (file == MAP_FAILED) {
+    return NULL;
+  }
+  if (memcmp(file, reader, CODE_HEAD)) {
+    munmap(file, (size_t)st.st_size);
+    return NULL;
+  }
+  *size = (size_t)st.st_size - CODE_HEAD;
+  return file + CODE_HEAD;
+}
+
+static int write_all(int fd, const char *bytes, size_t size) {
+  while (size) {
+    ssize_t n = write(fd, bytes, size);
+    if (n < 0 && errno == EINTR) {
+      continue;
+    }
+    if (n <= 0) {
+      return 0;
+    }
+    bytes += n;
+    size -= (size_t)n;
+  }
+  return 1;
+}
+
+void zx_kept_code_store(const char digest[65], const void *code, size_t size) {
+  char reader[CODE_HEAD], name[80], stage[96];
+  int folder = code_file(digest, reader, name, 1);
+  if (folder < 0) {
+    return;
+  }
+  /* Another launch may have the old file mapped, so a new one takes its name. */
+  snprintf(stage, sizeof stage, ".%s.%ld", name, (long)getpid());
+  int fd =
+      openat(folder, stage, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+  if (fd >= 0) {
+    int whole = write_all(fd, reader, CODE_HEAD) && write_all(fd, code, size);
+    if (close(fd) || !whole || renameat(folder, stage, folder, name)) {
+      unlinkat(folder, stage, 0);
+    }
+  }
+  close(folder);
 }
 
 #else

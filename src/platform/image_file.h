@@ -23,15 +23,18 @@ static void release_image_file(const unsigned char *bytes, size_t size) {
    first call in every launch, so a body the first launch never ran is still
    checked before it runs. */
 static void launch_image(ZxRuntime *r, const unsigned char *bytes, size_t size,
-                         const char *name, const ZxImageBindings *bindings) {
+                         const char *name, const ZxImageBindings *bindings,
+                         char digest[65]) {
   (void)name;
+  (void)digest;
   /* Retain ownership even if validation throws before creating the reader. */
   r->program.mapped = bytes;
   r->program.mapped_size = size;
   r->program.release_image = release_image_file;
 #if defined(__linux__) && !defined(__ANDROID__)
-  char digest[65];
-  zx_sha256_hex((const char *)bytes, size, digest);
+  if (!digest[0]) {
+    zx_sha256_hex((const char *)bytes, size, digest);
+  }
   if (bindings && size >= 256 * 1024) {
     /* Keep the checked header marker independent of the optional builtin
      * index. The latter covers only this reader's scan of this exact image. */
@@ -79,13 +82,20 @@ static void launch_image(ZxRuntime *r, const unsigned char *bytes, size_t size,
 
 void zx_load_image_fd(ZxRuntime *r, int fd, const char *name,
                       const ZxImageBindings *bindings) {
+  char digest[65] = {0};
+  zx_load_image_fd_known(r, fd, name, bindings, digest);
+}
+
+void zx_load_image_fd_known(ZxRuntime *r, int fd, const char *name,
+                            const ZxImageBindings *bindings, char digest[65]) {
 #ifdef _WIN32
   (void)fd;
+  (void)digest;
   zx_load_image_file(r, name, bindings);
 #else
   size_t size = 0;
   unsigned char *bytes = zx_posix_map_file(fd, name, &size);
-  launch_image(r, bytes, size, name, bindings);
+  launch_image(r, bytes, size, name, bindings, digest);
 #endif
 }
 
@@ -97,7 +107,8 @@ void zx_load_image_file(ZxRuntime *r, const char *path,
   if (!bytes) {
     zx_error("cannot open %s", path);
   }
-  launch_image(r, bytes, size, path, bindings);
+  char digest[65] = {0};
+  launch_image(r, bytes, size, path, bindings, digest);
 #else
   int fd = open(path, O_RDONLY);
   if (fd < 0) {
