@@ -321,19 +321,7 @@ static void unmap_image(unsigned char *image, size_t length) {
 #endif
 
 static int text_equals(const ZxValue value, const char *text) {
-  if (value.type != ZX_STRING) {
-    return 0;
-  }
-  size_t length = strlen(text);
-  if (value.heap->length != length) {
-    return 0;
-  }
-  for (size_t i = 0; i < length; i++) {
-    if (value.heap->text[i] != (unsigned char)text[i]) {
-      return 0;
-    }
-  }
-  return 1;
+  return value.type == ZX_STRING && zx_name_is(value.heap, text);
 }
 
 static ZxValue service_export(ZxRuntime *child, const char *export_name) {

@@ -3,14 +3,40 @@
 #include "heap.h"
 #include "opcodes.h"
 #include <stddef.h>
+#include <string.h>
 
 /* NAME is this ASCII text. */
 static inline int zx_name_is(const ZxHeap *name, const char *text) {
-  size_t i = 0;
-  while (i < name->length && text[i] && name->text[i] == (unsigned char)text[i]) {
-    i++;
+  if (name->length && name->text[0] != (unsigned char)text[0]) {
+    return 0;
   }
-  return i == name->length && !text[i];
+  if (strlen(text) != name->length) {
+    return 0;
+  }
+  size_t i = 0;
+#if defined(__GNUC__) && defined(__SSE2__) && defined(__x86_64__)
+  /* Reject high UTF-16 bytes too. Narrowing to bytes would let distinct
+     provider or application names select the same service. */
+  for (; name->length - i >= 8; i += 8) {
+    unsigned mask;
+    __asm__("movq %1, %%xmm0\n\tpxor %%xmm1, %%xmm1\n\t"
+            "punpcklbw %%xmm1, %%xmm0\n\tmovdqu %2, %%xmm1\n\t"
+            "pcmpeqw %%xmm1, %%xmm0\n\tpmovmskb %%xmm0, %0"
+            : "=r"(mask)
+            : "m"(*(const char(*)[8])(text + i)),
+              "m"(*(const uint16_t(*)[8])(name->text + i))
+            : "xmm0", "xmm1");
+    if (mask != 65535) {
+      return 0;
+    }
+  }
+#endif
+  for (; i < name->length; i++) {
+    if (name->text[i] != (unsigned char)text[i]) {
+      return 0;
+    }
+  }
+  return 1;
 }
 
 /* A graphical application can refer to these host operations behind a
@@ -24,8 +50,7 @@ static inline int zx_window_binding(const ZxHeap *name) {
          zx_name_is(name, "window.backgroundPlayback") ||
          zx_name_is(name, "window.keepScreenOn") ||
          zx_name_is(name, "window.detachPopover") ||
-         zx_name_is(name, "window.control") ||
-         zx_name_is(name, "window.textSize");
+         zx_name_is(name, "window.control") || zx_name_is(name, "window.textSize");
 }
 
 /* Both the packager and standalone image loader must leave host operations

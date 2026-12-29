@@ -1,5 +1,5 @@
 # Only the shared runtime and its locked modules are needed for native console hosts.
-REVISION := 14e7665f38d023bdf2e8797737b8dec2dcd65aa7
+REVISION := 585f80107bbb357a2b261300e8499eec66625af0
 RUNTIME ?= .deps/zx-runtime-$(REVISION)
 CC ?= cc
 CFLAGS ?= -O2
@@ -21,7 +21,12 @@ build/zx-console: native/main.c native/console.c $(ENGINE) $(HEADERS) Makefile
 	mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(FLAGS) $(filter %.c,$^) $(LDFLAGS) -lm -o $@
 
-check: build/zx-console
+build/host-names: tests/host_names.c src/zx/host_bindings.h $(HEADERS) Makefile
+	mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(FLAGS) -I$(RUNTIME)/src/zx $< -o $@
+
+check: build/zx-console build/host-names
+	./build/host-names
 	python3 tests/console.py $<
 
 .PHONY: apple-spec apple
