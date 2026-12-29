@@ -50,7 +50,8 @@ def lock():
         'FRONTEND_MAKEFILES=',
         'WINDOWS_CC=python3 zx-runner/provider_inputs.py $^ -- $(or $(ZIRAN_WINDOWS_CC),x86_64-w64-mingw32-gcc)',
         'runner-windows'], cwd=sdk, text=True).splitlines())
-    files.extend(['tools/build-steady.sh', 'tools/desktop.py', 'site/assets/logo-capybara.png',
+    files.extend(['tools/build-steady.sh', 'tools/ftlc.sh', 'src/platform/posix/ftlc.h',
+                  'tools/desktop.py', 'site/assets/logo-capybara.png',
                   'src/compiler/tools/cache-retain.c',
                   'src/compiler/driver/cache_retention.h'])
     files.extend(str(path.relative_to(sdk)) for path in (sdk / 'tools/windows').iterdir()
