@@ -1,7 +1,7 @@
 # The SDK owns compilation. This module selects the files shipped together.
 .PHONY: runner runner-web runner-android runner-windows runner-pack-linux runner-pack-windows runner-pack-web runner-pack-android
 RUNNER_LINUX := $(BUILD_DIR)/ziran-run $(addprefix $(BUILD_DIR)/zx-,html.so view.so data.so modules.so http.so) $(ZX_SERVICES)
-RUNNER_WINDOWS := $(BUILD_DIR)/ziran-run.exe $(filter %.dll,$(WINDOWS_LIBRARIES))
+RUNNER_WINDOWS := $(BUILD_DIR)/ziran-run.exe $(BUILD_DIR)/ziran-runw.exe $(filter %.dll,$(WINDOWS_LIBRARIES))
 runner: $(RUNNER_LINUX)
 runner-windows: $(RUNNER_WINDOWS)
 runner-web: RUNNER_PROFILE ?= zx-runner/web-providers.tsx

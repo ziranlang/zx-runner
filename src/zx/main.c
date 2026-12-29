@@ -10,6 +10,9 @@
 #define ZIRAN_CONFIGURABLE_RUNNER
 #include "runner.h"
 #endif
+#ifdef _WIN32
+void zx_windows_runner_streams(int window);
+#endif
 #ifdef ZIRAN_POSIX_RUNNER
 #include "run_config.h"
 #include "execution_profile.h"
@@ -366,6 +369,9 @@ int main(int argc, char **argv) {
   if (view) {
     zx_error("this runner has no graphical host");
   }
+#endif
+#ifdef _WIN32
+    zx_windows_runner_streams(view && show);
 #endif
 #ifdef ZIRAN_CONFIGURABLE_RUNNER
     zx_run_providers_prepare(&runtime, providers);

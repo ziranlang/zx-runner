@@ -84,7 +84,9 @@ def linux(host):
 
 def windows(host):
     import winreg
-    exe = host / 'ziran-run.exe'
+    # ziran-run.exe without a console of its own: opened from Explorer, a
+    # program with a window shows only its window.
+    exe = host / 'ziran-runw.exe'
     subprocess.run([exe, '--help'], check=True, stdout=subprocess.DEVNULL)
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r'Software\Classes') as classes:
         winreg.SetValue(classes, APP, winreg.REG_SZ, 'ZX program')

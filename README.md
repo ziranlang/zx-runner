@@ -20,7 +20,7 @@ Double-click a `.zx` file or open **ZX Runner** in the applications menu to choo
 
 ## Windows x64
 
-Run `py -3.11 install.py` with Python 3.11 or newer, or use `python install.py` with that interpreter on PATH. The installer registers `.zx` for your account. If Windows already has a preferred app, use **Open with** and select the printed executable. For portable use, extract `hosts/windows-x86_64.zip` and drag a program onto `ziran-run.exe`. Keep its DLLs and license notices together.
+Run `py -3.11 install.py` with Python 3.11 or newer, or use `python install.py` with that interpreter on PATH. The installer registers `.zx` for your account. If Windows already has a preferred app, use **Open with** and select the printed executable. For portable use, extract `hosts/windows-x86_64.zip` and drag a program onto `ziran-run.exe`. Keep its DLLs and license notices together. The association uses `ziran-runw.exe`, the same runner without a console of its own: a program with a window opens only its window, one without a window gets a console. Use `ziran-run.exe` in a terminal.
 
 ## macOS on Apple silicon and Intel
 
