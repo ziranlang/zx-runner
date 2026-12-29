@@ -24,6 +24,7 @@ static inline int zx_window_binding(const ZxHeap *name) {
          zx_name_is(name, "window.backgroundPlayback") ||
          zx_name_is(name, "window.keepScreenOn") ||
          zx_name_is(name, "window.detachPopover") ||
+         zx_name_is(name, "window.control") ||
          zx_name_is(name, "window.textSize");
 }
 
