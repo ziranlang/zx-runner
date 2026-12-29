@@ -10,6 +10,8 @@
 
 #if defined(__linux__) && !defined(__ANDROID__)
 
+#include "../platform/image.h"
+#include "sha256.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -78,11 +80,10 @@ int zx_digest_verified(const char digest[65]) {
   return count == length && !memcmp(marker, reader, (size_t)length);
 }
 
-void zx_digest_record(const char digest[65]) {
-  char path[4200], reader[128];
-  int length = reader_identity(reader, sizeof reader);
+static void store_marker(const char digest[65], const void *record, size_t size) {
+  char path[4200];
   const char *root = verified_root();
-  if (!length || !marker_path(digest, path, sizeof path)) {
+  if (!marker_path(digest, path, sizeof path)) {
     return;
   }
   char store[4096];
@@ -99,10 +100,78 @@ void zx_digest_record(const char digest[65]) {
   int fd = open(
       path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
   if (fd >= 0) {
-    ssize_t written = write(fd, reader, (size_t)length);
+    ssize_t written = write(fd, record, size);
     (void)written;
     close(fd);
   }
+}
+
+void zx_digest_record(const char digest[65]) {
+  char reader[128];
+  int length = reader_identity(reader, sizeof reader);
+  if (length) {
+    store_marker(digest, reader, (size_t)length);
+  }
+}
+
+/* Bind the index to both the image key and the reader. A partial write,
+ * a swapped file or a changed executable requires another checked load. */
+static void index_digest(const char digest[65], const void *record, size_t length,
+                         char sum[65]) {
+  ZxSha256 hash = zx_sha256_begin();
+  zx_sha256_update(&hash, digest, 64);
+  zx_sha256_update(&hash, record, length);
+  zx_sha256_finish(hash, sum);
+}
+
+void zx_digest_record_index(const char digest[65], const unsigned char *data,
+                            size_t size) {
+  char reader[128];
+  int length = reader_identity(reader, sizeof reader);
+  if (!length || !size || size > SIZE_MAX - sizeof reader - 65) {
+    return;
+  }
+  size_t end = length + size;
+  char *record = malloc(end + 65);
+  if (record) {
+    memcpy(record, reader, length);
+    memcpy(record + length, data, size);
+    index_digest(digest, record, end, record + end);
+    store_marker(digest, record, end + 65);
+    free(record);
+  }
+}
+
+unsigned char *zx_digest_index(const char digest[65], size_t limit, size_t *size) {
+  char path[4200], reader[128], sum[65];
+  int length = reader_identity(reader, sizeof reader);
+  if (!length || !marker_path(digest, path, sizeof path)) {
+    return NULL;
+  }
+  int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+  if (fd < 0) {
+    return NULL;
+  }
+  struct stat st;
+  unsigned char *record = NULL;
+  if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > length + 65 &&
+      (uint64_t)st.st_size - length - 65 <= limit) {
+    size_t end = (size_t)st.st_size - 65;
+    record = malloc(end + 65);
+    if (record) {
+      if (read(fd, record, end + 65) == st.st_size && !memcmp(record, reader, length)) {
+        index_digest(digest, record, end, sum);
+        if (!memcmp(record + end, sum, 65)) {
+          close(fd);
+          *size = end - length;
+          return memmove(record, record + length, *size);
+        }
+      }
+      free(record);
+    }
+  }
+  close(fd);
+  return NULL;
 }
 
 #else

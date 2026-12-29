@@ -16,4 +16,12 @@ void zx_load_image_file(struct ZxRuntime *, const char *path, const ZxImageBindi
 void zx_load_image_fd(struct ZxRuntime *, int fd, const char *name,
                       const ZxImageBindings *);
 
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(ZX_PORTABLE)
+/* A reader can retain a bounded index alongside its own verification marker.
+ * The caller owns the returned bytes. Missing or damaged records return NULL. */
+unsigned char *zx_digest_index(const char digest[65], size_t limit, size_t *size);
+void zx_digest_record_index(const char digest[65], const unsigned char *data,
+                            size_t size);
+#endif
+
 #endif

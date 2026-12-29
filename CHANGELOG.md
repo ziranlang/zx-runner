@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Linux launchers can retain a checked index of functions that use host services.
 - Speed up unsigned arithmetic loops, periodic branch sums and ordered floating-point sums on Linux.
 - Search text in groups of eight on ARM NEON and x86 SSE2 hosts. Linux x86-64 also accelerates ASCII conversion and launches images directly without a shell.
 - Deliver HTML resize events, media query changes and animation frames in dynamically loaded Linux windows.
