@@ -32,6 +32,39 @@ static void launch_image(ZxRuntime *r, const unsigned char *bytes, size_t size,
 #if defined(__linux__) && !defined(__ANDROID__)
   char digest[65];
   zx_sha256_hex((const char *)bytes, size, digest);
+  if (bindings && size >= 256 * 1024) {
+    /* Keep the checked header marker independent of the optional builtin
+     * index. The latter covers only this reader's scan of this exact image. */
+    int verified = zx_digest_verified(digest);
+    if (verified) {
+      zx_load_resident_trusted(r, bytes, size, NULL);
+    } else {
+      zx_load_resident(r, bytes, size, NULL);
+    }
+    ZxImageReader *reader = r->program.reader;
+    char key[96], index_digest[65];
+    int length = snprintf(key, sizeof key, "ziran-builtins-1:%s", digest);
+    zx_sha256_hex(key, (size_t)length, index_digest);
+    size_t count = r->program.function_count / 8 + 1, stored = 0;
+    unsigned char *bits =
+        verified ? zx_digest_index(index_digest, count, &stored) : NULL;
+    if (stored != count) {
+      free(bits);
+      bits = NULL;
+    }
+    reader->binding_bits = bits ? bits : calloc(count, 1);
+    visit_bindings01(r, bindings, reader->imports, reader->import_count, bits,
+                     bits ? NULL : reader->binding_bits);
+    if (!bits && reader->binding_bits) {
+      zx_digest_record_index(index_digest, reader->binding_bits, count);
+    }
+    free(reader->binding_bits);
+    reader->binding_bits = NULL;
+    if (!verified) {
+      zx_digest_record(digest);
+    }
+    return;
+  }
   if (zx_digest_verified(digest)) {
     zx_load_resident_trusted(r, bytes, size, bindings);
     return;
