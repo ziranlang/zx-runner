@@ -15,6 +15,11 @@ void zx_load_file(struct ZxRuntime *, const char *path);
 void zx_load_image_file(struct ZxRuntime *, const char *path, const ZxImageBindings *);
 void zx_load_image_fd(struct ZxRuntime *, int fd, const char *name,
                       const ZxImageBindings *);
+/* DIGEST is the SHA-256 of a file that nobody can change any more. The caller answers
+ * for both. An empty text makes the function hash the file and gives the caller the
+ * digest, if this host keeps digests. */
+void zx_load_image_fd_known(struct ZxRuntime *, int fd, const char *name,
+                            const ZxImageBindings *, char digest[65]);
 
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(ZX_PORTABLE)
 /* A reader can retain a bounded index alongside its own verification marker.
@@ -22,6 +27,10 @@ void zx_load_image_fd(struct ZxRuntime *, int fd, const char *name,
 unsigned char *zx_digest_index(const char digest[65], size_t limit, size_t *size);
 void zx_digest_record_index(const char digest[65], const unsigned char *data,
                             size_t size);
+/* The code that zx_code_kept gave to an earlier launch of the image, or NULL. It stays
+ * until the process ends. */
+const void *zx_kept_code_open(const char digest[65], size_t *size);
+void zx_kept_code_store(const char digest[65], const void *code, size_t size);
 #endif
 
 #endif

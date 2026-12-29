@@ -368,6 +368,13 @@ int main(int argc, char **argv) {
 #ifdef ZIRAN_CONFIGURABLE_RUNNER
     zx_run_providers_prepare(&runtime, providers);
 #endif
+#if defined(ZIRAN_POSIX_RUNNER) && defined(ZIRAN_CONFIGURABLE_RUNNER) &&               \
+    defined(__linux__) && !defined(__ANDROID__)
+    /* Profiles count in the ordinary interpreter. */
+    if (!zx_execution_profile && !cpu_path && !(jit && *jit && strcmp(jit, "0"))) {
+      zx_run_code_begin(&runtime, &providers);
+    }
+#endif
 #ifdef ZIRAN_PREPARE_SERVICES
     ZIRAN_PREPARE_SERVICES(&runtime, NULL);
 #endif
@@ -420,6 +427,10 @@ int main(int argc, char **argv) {
   }
 #endif
   int status = runtime.exit_status;
+#if defined(ZIRAN_POSIX_RUNNER) && defined(ZIRAN_CONFIGURABLE_RUNNER) &&               \
+    defined(__linux__) && !defined(__ANDROID__)
+  zx_run_code_end();
+#endif
 #ifdef ZX_TRACE_LLVM
   if (zx_loop_compiler) {
     zx_loop_finish(&compiler);
