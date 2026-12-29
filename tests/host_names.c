@@ -15,6 +15,11 @@ static int scalar(const ZxHeap *name, const char *text) {
 static volatile int hits;
 
 int main(void) {
+  uint16_t app[] = {'a', 'p', 'p', 's'};
+  ZxHeap short_name = {.text = app, .length = 4};
+  assert(zx_apps_binding(&short_name));
+  short_name.length--;
+  assert(!zx_apps_binding(&short_name));
   uint16_t words[150];
   char bytes[150];
   for (int offset = 0; offset < 8; offset++) {

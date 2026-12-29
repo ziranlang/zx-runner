@@ -10,14 +10,15 @@ static inline int zx_name_is(const ZxHeap *name, const char *text) {
   if (name->length && name->text[0] != (unsigned char)text[0]) {
     return 0;
   }
-  if (strlen(text) != name->length) {
+  const size_t length = strlen(text);
+  if (length != name->length) {
     return 0;
   }
   size_t i = 0;
 #if defined(__GNUC__) && defined(__SSE2__) && defined(__x86_64__)
   /* Reject high UTF-16 bytes too. Narrowing to bytes would let distinct
      provider or application names select the same service. */
-  for (; name->length - i >= 8; i += 8) {
+  for (; length - i >= 8; i += 8) {
     unsigned mask;
     __asm__("movq %1, %%xmm0\n\tpxor %%xmm1, %%xmm1\n\t"
             "punpcklbw %%xmm1, %%xmm0\n\tmovdqu %2, %%xmm1\n\t"
@@ -31,7 +32,7 @@ static inline int zx_name_is(const ZxHeap *name, const char *text) {
     }
   }
 #endif
-  for (; i < name->length; i++) {
+  for (; i < length; i++) {
     if (name->text[i] != (unsigned char)text[i]) {
       return 0;
     }
