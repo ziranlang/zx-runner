@@ -18,11 +18,15 @@ for _ in range(2):
 identity = registered('.zx')
 assert identity == 'org.ziran_lang.zx'
 command = registered(identity + r'\shell\open\command')
+assert Path(executable).name == 'ziran-runw.exe'
+assert command == f'"{executable}" "%1"', command
 assert Path(registered(identity + r'\DefaultIcon')).is_file()
 program = Path(os.environ['RUNNER_TEMP']) / 'Hello World.zx'
 program.write_bytes(Path('tests/hello.zx').read_bytes())
 result = subprocess.run(command.replace('%1', str(program)), check=True,
                         capture_output=True, timeout=20)
 assert result.stdout.strip() == b'Hello World', result
-print('PASS Windows install, icon, association and execution')
+print('PASS Windows install, icon, windowless association and execution')
 subprocess.run([sys.executable, 'tests/console.py', executable], check=True)
+subprocess.run([sys.executable, 'tests/console.py', Path(executable).with_name('ziran-run.exe')],
+               check=True)
