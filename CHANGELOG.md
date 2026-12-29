@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- `ziran run` prepares and loads compiled functions on a separate thread, so animated programs no longer miss frames when they start to run faster.
 - On Linux x86-64, programs of 256 KB or more start faster from the second launch on. The runner keeps their machine code in the compiler cache and checks each function before use. `ZIRAN_KEEP_CODE=0` turns this off.
 - Launch pre-opened POSIX images and `ziran run` programs with application arguments isolated from runner options, including `--help`.
 - Load the Linux tray provider for direct ZX applications that import it.
