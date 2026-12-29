@@ -4,6 +4,9 @@
 #include "windows/host.h"
 #else
 #include "posix/image.h"
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 #include <fcntl.h>
 #include <sched.h>
 #endif
@@ -27,6 +30,16 @@ static void launch_image(ZxRuntime *r, const unsigned char *bytes, size_t size,
                          char digest[65]) {
   (void)name;
   (void)digest;
+#ifdef __GLIBC__
+  /* A large program needs about as much memory again, piece by piece. Take it from the
+     system in few steps, which saves thousands of page faults. Setting the first value
+     stops the C library from adapting the others, so give them what it would reach. */
+  if (size >= 4 * 1024 * 1024) {
+    mallopt(M_TOP_PAD, 32 * 1024 * 1024);
+    mallopt(M_MMAP_THRESHOLD, 32 * 1024 * 1024);
+    mallopt(M_TRIM_THRESHOLD, 64 * 1024 * 1024);
+  }
+#endif
   /* Retain ownership even if validation throws before creating the reader. */
   r->program.mapped = bytes;
   r->program.mapped_size = size;
