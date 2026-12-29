@@ -8,10 +8,14 @@
 #include <fcntl.h>
 #include <inttypes.h>
 #include <limits.h>
+#include <pthread.h>
+#include <signal.h>
+#include <spawn.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
+#include <sys/mman.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -32,10 +36,22 @@ static const double HOT_LOOK_SECONDS = 0.5;
    the time is not worth another library. */
 static const double HOT_WORK_PER_SECOND = 1e8;
 
+/* Work for the thread that waits for the compiler. Writing files, starting a process
+ * and loading a library each stop their thread for many milliseconds, which would show
+ * as a missed frame. Only DONE is shared while it runs. */
+typedef struct {
+  char image[PATH_MAX], profile[PATH_MAX], staged[PATH_MAX], library[PATH_MAX];
+  char others[16], why[256];
+  unsigned char *chosen;
+  void *handle;
+  int file;
+  atomic_int done;
+} HotJob;
+
 static struct {
   ZxRuntime *runtime;
-  int image, libraries, rounds, joining;
-  pid_t compiler;
+  int image, libraries, rounds, joining, compiling;
+  HotJob job;
   double next, since, join; /* Seconds of processor time. */
   double *before;           /* The work of each function when it was last looked at. */
   unsigned char *asked;
@@ -73,28 +89,37 @@ static int hot_refused(const char *path, const char *why) {
   return 0;
 }
 
-static int hot_load(void) {
+/* Takes a library from its file into the job. */
+static void hot_open(HotJob *job) {
   /* The loader takes a second library of the same name for the first one. The
      descriptor stays open, so its name stays unique. */
-  char name[64], path[PATH_MAX];
-  int file = hot_path(path, "") ? open(path, O_RDONLY | O_CLOEXEC) : -1;
-  if (file < 0) {
-    return hot_refused(path, strerror(errno));
+  char name[64];
+  job->handle = NULL;
+  job->file = open(job->library, O_RDONLY | O_CLOEXEC);
+  if (job->file < 0) {
+    snprintf(job->why, sizeof job->why, "%s", strerror(errno));
+    return;
   }
-  snprintf(name, sizeof name, "/proc/self/fd/%d", file);
-  void *handle = dlopen(name, RTLD_NOW | RTLD_LOCAL);
-  if (!handle) {
+  snprintf(name, sizeof name, "/proc/self/fd/%d", job->file);
+  job->handle = dlopen(name, RTLD_NOW | RTLD_LOCAL);
+  if (!job->handle) {
     const char *why = dlerror();
-    close(file);
-    return hot_refused(path, why);
+    snprintf(job->why, sizeof job->why, "%s", why ? why : "not a library");
+    close(job->file);
+  }
+}
+
+static int hot_bind(HotJob *job) {
+  if (!job->handle) {
+    return hot_refused(job->library, job->why);
   }
   int (*bind)(ZxRuntime *, const char *, const uint32_t *, size_t) =
-      dlsym(handle, "zx_bind_hot_v1");
+      dlsym(job->handle, "zx_bind_hot_v1");
   if (!bind ||
       !bind(hot.runtime, hot.digest, zx_native_layout, sizeof zx_native_layout)) {
-    dlclose(handle);
-    close(file);
-    return hot_refused(path, "made for another image or runner");
+    dlclose(job->handle);
+    close(job->file);
+    return hot_refused(job->library, "made for another image or runner");
   }
   hot.libraries++;
   return 1;
@@ -135,92 +160,138 @@ static int hot_choose(unsigned char *chosen, double seconds) {
   return enough;
 }
 
-static int hot_profile(const char *path, const unsigned char *chosen) {
-  FILE *out = fopen(path, "w");
+/* The chosen functions, in memory: the compiler's shell makes the file. */
+static int hot_profile(const unsigned char *chosen) {
+  int file = memfd_create("ziran-hot-profile", MFD_CLOEXEC);
+  FILE *out = file < 0 ? NULL : fdopen(file, "w");
   if (!out) {
-    return 0;
+    if (file >= 0) {
+      close(file);
+    }
+    return -1;
   }
   fprintf(out, "# ziran-native-counts-v1\n# image-sha256\t%s\nfunction_id\tentries\n",
           hot.digest);
   for (uint32_t i = 0; i < hot.runtime->program.function_count; i++) {
     fprintf(out, "%" PRIu32 "\t%d\n", i, chosen[i]);
   }
-  int failed = ferror(out);
-  return !fclose(out) && !failed;
+  int failed = fflush(out) || ferror(out);
+  int kept = failed ? -1 : fcntl(file, F_DUPFD_CLOEXEC, 5);
+  fclose(out);
+  return kept;
 }
 
-static int hot_image(const char *path) {
-  struct stat st;
-  int out = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
-  off_t at = 0;
-  int done = out >= 0 && !fstat(hot.image, &st);
-  while (done && at < st.st_size) {
-    char bytes[65536];
-    ssize_t n = pread(hot.image, bytes, sizeof bytes, at);
-    done = n > 0 && write(out, bytes, (size_t)n) == n;
-    at += n;
-  }
-  return out >= 0 && !close(out) && done;
-}
-
-/* The shell renames a complete library only and clears the inputs, also after
- * this program has ended. A joined library takes the first name and the place of
- * the others. */
-static void hot_compile(const unsigned char *chosen) {
-  char image[PATH_MAX], profile[PATH_MAX], staged[PATH_MAX], library[PATH_MAX], end[32],
-      others[16];
-  int id = (int)getpid();
-  snprintf(end, sizeof end, ".%d.", id);
-  int parts = hot.joining ? hot.libraries : 0;
-  snprintf(others, sizeof others, "%d", parts);
-  if (snprintf(library, sizeof library, "%s", hot.library) >= PATH_MAX ||
-      (!parts && !hot_path(library, "")) || !hot_path(staged, end) ||
-      snprintf(image, sizeof image, "%szx", staged) >= PATH_MAX ||
-      snprintf(profile, sizeof profile, "%sprofile", staged) >= PATH_MAX ||
-      strlen(staged) + 3 > sizeof staged) {
-    hot_stop();
-    return;
-  }
-  strcat(staged, "so");
-  if (!hot_image(image) || !hot_profile(profile, chosen)) {
-    unlink(image);
-    unlink(profile);
-    hot_stop();
-    return;
-  }
-  char *arguments[] = {"sh",
+/* The shell makes the inputs from the descriptors, renames a complete library only and
+ * clears the inputs, also after this program has ended. A joined library takes the
+ * first name and the place of the others. */
+static pid_t hot_spawn(HotJob *job, int profile) {
+  char *arguments[] = {"nice",
+                       "-n",
+                       "15",
+                       "sh",
                        "-c",
-                       "export ZIRAN_ZX01_AOT_CACHE=0 ZIRAN_NATIVE_PROFILE=\"$3\"; "
-                       "\"$1\" build \"$2\" --target aot -o \"$4\" && "
+                       "(umask 077; cat /proc/self/fd/3 >\"$2\" && "
+                       "cat /proc/self/fd/4 >\"$3\") && "
+                       "ZIRAN_ZX01_AOT_CACHE=0 ZIRAN_NATIVE_PROFILE=\"$3\" "
+                       "\"$1\" build \"$2\" --target aot -o \"$4\" 3<&- 4<&- && "
                        "mv -f \"$4\" \"$5\"; status=$?; rm -f \"$2\" \"$3\" \"$4\"; "
                        "part=$6; while [ $status = 0 ] && [ $((part -= 1)) -gt 0 ]; do "
                        "rm -f \"$5.$part\"; done; exit $status",
                        "ziran-hot-code",
                        hot.program,
-                       image,
-                       profile,
-                       staged,
-                       library,
-                       others,
+                       job->image,
+                       job->profile,
+                       job->staged,
+                       job->library,
+                       job->others,
                        NULL};
-  hot.compiler = fork();
-  if (!hot.compiler) {
-    int null = open("/dev/null", O_RDWR);
-    if (null < 0 || dup2(null, 0) < 0 || dup2(null, 1) < 0 || dup2(null, 2) < 0 ||
-        close_range(3, ~0U, 0)) {
-      _exit(127);
-    }
-    if (nice(15) == -1) {
-      /* The compiler then runs at the priority of the program. */
-    }
-    execv("/bin/sh", arguments);
-    _exit(127);
+  posix_spawn_file_actions_t files;
+  posix_spawnattr_t attributes;
+  if (posix_spawn_file_actions_init(&files)) {
+    return -1;
   }
-  if (hot.compiler < 0) {
-    unlink(image);
-    unlink(profile);
+  if (posix_spawnattr_init(&attributes)) {
+    posix_spawn_file_actions_destroy(&files);
+    return -1;
+  }
+  /* The waiting thread blocks signals. The compiler must not. */
+  sigset_t none;
+  sigemptyset(&none);
+  pid_t child = -1;
+  int image = fcntl(hot.image, F_DUPFD_CLOEXEC, 5);
+  if (image < 0 || posix_spawnattr_setsigmask(&attributes, &none) ||
+      posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGMASK) ||
+      posix_spawn_file_actions_addopen(&files, 0, "/dev/null", O_RDWR, 0) ||
+      posix_spawn_file_actions_adddup2(&files, 0, 1) ||
+      posix_spawn_file_actions_adddup2(&files, 0, 2) ||
+      posix_spawn_file_actions_adddup2(&files, image, 3) ||
+      posix_spawn_file_actions_adddup2(&files, profile, 4) ||
+      posix_spawn_file_actions_addclosefrom_np(&files, 5) ||
+      posix_spawnp(&child, "nice", &files, &attributes, arguments, environ)) {
+    child = -1;
+  }
+  if (image >= 0) {
+    close(image);
+  }
+  posix_spawnattr_destroy(&attributes);
+  posix_spawn_file_actions_destroy(&files);
+  return child;
+}
+
+static void *hot_work(void *data) {
+  HotJob *job = data;
+  int profile = hot_profile(job->chosen), status = 1;
+  pid_t compiler = profile < 0 ? -1 : hot_spawn(job, profile), ended = -1;
+  if (profile >= 0) {
+    close(profile);
+  }
+  if (compiler > 0) {
+    do {
+      ended = waitpid(compiler, &status, 0);
+    } while (ended < 0 && errno == EINTR);
+    /* A program that waits for all its children may have taken the status. */
+    if (ended < 0) {
+      status = access(job->library, R_OK);
+    }
+  }
+  if (!status) {
+    hot_open(job);
+  }
+  /* Two for a library, or the reason why it does not load. */
+  atomic_store(&job->done, status ? 1 : 2);
+  return NULL;
+}
+
+/* Takes CHOSEN. */
+static void hot_compile(unsigned char *chosen) {
+  HotJob *job = &hot.job;
+  char end[32];
+  snprintf(end, sizeof end, ".%d.", (int)getpid());
+  int parts = hot.joining ? hot.libraries : 0;
+  snprintf(job->others, sizeof job->others, "%d", parts);
+  int fits = (parts ? snprintf(job->library, PATH_MAX, "%s", hot.library) < PATH_MAX
+                    : hot_path(job->library, "")) &&
+             hot_path(job->staged, end) &&
+             snprintf(job->image, PATH_MAX, "%szx", job->staged) < PATH_MAX &&
+             snprintf(job->profile, PATH_MAX, "%sprofile", job->staged) < PATH_MAX &&
+             strlen(job->staged) + 3 <= PATH_MAX;
+  job->chosen = chosen;
+  atomic_store(&job->done, 0);
+  pthread_t thread;
+  sigset_t all, old;
+  if (fits) {
+    strcat(job->staged, "so");
+    sigfillset(&all);
+    pthread_sigmask(SIG_SETMASK, &all, &old);
+    hot.compiling = !pthread_create(&thread, NULL, hot_work, job);
+    pthread_sigmask(SIG_SETMASK, &old, NULL);
+  }
+  if (!hot.compiling) {
+    free(chosen);
     hot_stop();
+    return;
   }
+  pthread_detach(thread);
 }
 
 /* Makes one library of everything compiled so far. */
@@ -236,7 +307,6 @@ static void hot_join(double used) {
   hot.joining = 1;
   hot.join = used * 2;
   hot_compile(chosen);
-  free(chosen);
 }
 
 static void hot_look(ZxRuntime *r) {
@@ -246,7 +316,7 @@ static void hot_look(ZxRuntime *r) {
     return;
   }
   double used = (double)clock.tv_sec + (double)clock.tv_nsec / 1e9;
-  if (!hot.compiler) {
+  if (!hot.compiling) {
     if (used < hot.next) {
       return;
     }
@@ -255,27 +325,26 @@ static void hot_look(ZxRuntime *r) {
     if (chosen && hot_choose(chosen, used - hot.since)) {
       hot.since = used;
       hot_compile(chosen);
-    } else if (hot.libraries > 1 && used >= hot.join) {
-      hot_join(used);
+      return;
     }
     free(chosen);
+    if (hot.libraries > 1 && used >= hot.join) {
+      hot_join(used);
+    }
     return;
   }
-  int status = 0;
-  pid_t ended = waitpid(hot.compiler, &status, WNOHANG);
-  if (!ended) {
+  int done = atomic_load(&hot.job.done);
+  if (!done) {
     return;
   }
-  /* A program that waits for all its children may have taken the status. */
-  char path[PATH_MAX];
+  free(hot.job.chosen);
+  hot.job.chosen = NULL;
+  hot.compiling = 0;
   if (hot.joining) {
     hot.libraries = 0;
     hot.joining = 0;
   }
-  int compiled =
-      ended == hot.compiler ? !status : hot_path(path, "") && !access(path, R_OK);
-  hot.compiler = 0;
-  if (!compiled || !hot_load() || ++hot.rounds == HOT_ROUNDS) {
+  if (done == 1 || !hot_bind(&hot.job) || ++hot.rounds == HOT_ROUNDS) {
     hot_stop();
   }
 }
@@ -294,8 +363,11 @@ void zx_hot_code_begin(ZxRuntime *r, int image, const char *digest, const char *
   if (!hot.library || !hot.program || !hot.before || !hot.asked) {
     zx_error("out of memory");
   }
-  char path[PATH_MAX];
-  while (hot_path(path, "") && !access(path, R_OK) && hot_load()) {
+  while (hot_path(hot.job.library, "") && !access(hot.job.library, R_OK)) {
+    hot_open(&hot.job);
+    if (!hot_bind(&hot.job)) {
+      break;
+    }
   }
   zx_steps_busy = hot_look;
   if (hot.libraries > 1) {

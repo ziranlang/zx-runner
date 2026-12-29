@@ -1,7 +1,8 @@
 # Changelog
 
 ## [Unreleased]
-- On Linux x86-64, programs of 256 KB or more start faster from the second launch on. The runner keeps their machine code in the compiler cache and checks each function before use. `ZIRAN_KEEP_CODE=0` turns this off.
+- `ziran run` prepares and loads compiled functions on a separate thread, so animated programs no longer miss frames when they start to run faster.
+- On Linux x86-64, programs of 256 KB or more start faster from the second launch on. The runner keeps their machine code in the compiler cache and checks each function before use. `ZIRAN_KEEP_CODE=0` turns this off. Programs of 4 MB or more take memory from the system in larger steps.
 - Launch pre-opened POSIX images and `ziran run` programs with application arguments isolated from runner options, including `--help`.
 - Load the Linux tray provider for direct ZX applications that import it.
 - Compare provider and app names in eight-character blocks on x86-64. Use AVX and batched AVX-512 for floating-point array searches on Linux x86-64. Use vector integer search, reversal, Unicode conversion and root scans from the shared runtime.

@@ -276,6 +276,8 @@ int main(int argc, char **argv) {
 #endif
   ZxProgram *program = &runtime.program;
 #ifdef ZX_STANDALONE
+  /* The answer depends on the code of the root module's initializer. */
+  zx_ready_function(&runtime, program->modules[program->root].init);
   if (!name && zx_image_is_library(&runtime)) {
     list = 1;
   }
