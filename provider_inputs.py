@@ -45,17 +45,16 @@ def lock():
         'tools/native-env', 'make', '-Bs', '--no-print-directory', '-j1',
         'FRONTEND_MAKEFILES=', 'STEADY=python3 zx-runner/provider_inputs.py $^ --',
         'PUBLISH=:', 'linux-providers', 'runner-driver-inputs'], cwd=sdk, text=True).splitlines()
+    # The dependency scan produces no executable for windowless.py to convert.
     files.extend(subprocess.check_output([
         'tools/native-env', 'make', '-s', '--no-print-directory', '-j1', '-W', 'Makefile',
-        'FRONTEND_MAKEFILES=',
+        'FRONTEND_MAKEFILES=', 'RUNNER_STANDALONE=1',
         'WINDOWS_CC=python3 zx-runner/provider_inputs.py $^ -- $(or $(ZIRAN_WINDOWS_CC),x86_64-w64-mingw32-gcc)',
-        'runner-windows'], cwd=sdk, text=True).splitlines())
+        'build/ziran-run.exe'], cwd=sdk, text=True).splitlines())
     files.extend(['tools/build-steady.sh', 'tools/ftlc.sh', 'src/platform/posix/ftlc.h',
                   'tools/desktop.py', 'site/assets/logo-capybara.png',
                   'src/compiler/tools/cache-retain.c',
                   'src/compiler/driver/cache_retention.h'])
-    files.extend(str(path.relative_to(sdk)) for path in (sdk / 'tools/windows').iterdir()
-                 if path.is_file())
     subprocess.run(['tools/native-env', 'make', '-s', '-j1', 'runner-android'],
                    cwd=sdk, check=True)
     android = profile.record(sdk)
@@ -84,7 +83,7 @@ def lock():
     web = web_build.record(sdk, files)
     files.extend(git(sdk, 'ls-tree', '-r', '--name-only', revision, 'src/platform/web',
                      'src/zx/compiled.c', 'src/zx/wasm', 'src/zx/format.ts', 'src/zx/opcodes.ts', 'src/zx/reader.ts',
-                     'tools/web').decode().splitlines())
+                     'tools/web', 'tools/windows').decode().splitlines())
     runtime = git(sdk, 'rev-parse', f'{revision}:zx-runtime').decode().strip()
     shared = json.loads(git(sdk / 'zx-runtime', 'show', f'{runtime}:dependencies.json'))
     pins, links = {}, {}
