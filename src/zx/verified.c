@@ -19,6 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -279,8 +280,23 @@ void zx_kept_code_store(const char digest[65], const void *code, size_t size) {
   }
   /* Another launch may have the old file mapped, so a new one takes its name. */
   snprintf(stage, sizeof stage, ".%s.%ld", name, (long)getpid());
-  int fd =
-      openat(folder, stage, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+  /* Writers can overlap. Retention takes the exclusive lock before removing
+     abandoned stages, including when the cache spans PID namespaces. */
+  if (flock(folder, LOCK_SH)) {
+    close(folder);
+    return;
+  }
+  int flags = O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC;
+  int fd = openat(folder, stage, flags, 0600);
+  if (fd < 0 && errno == EEXIST && !flock(folder, LOCK_EX | LOCK_NB)) {
+    /* The kernel may have reassigned an interrupted writer's PID to us. */
+    struct stat st;
+    if (!fstatat(folder, stage, &st, AT_SYMLINK_NOFOLLOW) && S_ISREG(st.st_mode) &&
+        st.st_uid == geteuid() && !(st.st_mode & 022) && st.st_nlink == 1 &&
+        !unlinkat(folder, stage, 0)) {
+      fd = openat(folder, stage, flags, 0600);
+    }
+  }
   if (fd >= 0) {
     int whole = write_all(fd, reader, CODE_HEAD) && write_all(fd, code, size);
     if (close(fd) || !whole || renameat(folder, stage, folder, name)) {
