@@ -51,7 +51,8 @@ $(filter-out restore-apple,$(RESTORES)): restore-hosts
 restore-hosts restore-apple: $(if $(SDK),,restore)
 	python3 providers.py $(RUNTIME) $(PROVIDERS)$(if $(filter restore-apple,$@),-apple --apple) $(if $(SDK),--sdk $(SDK)) $(if $(LOCAL_DESKTOP),--desktop)
 
-HOST_BUILD = $(MAKE) -C $(PROVIDERS) FRONTEND_MAKEFILES= RUNNER_STANDALONE=1 BUILD_DIR=$(abspath build)
+# The pinned sources do not hold Ziran's C compiler, so CC builds their tools.
+HOST_BUILD = $(MAKE) -C $(PROVIDERS) FRONTEND_MAKEFILES= RUNNER_STANDALONE=1 BUILD_DIR=$(abspath build)$(if $(LOCAL_DESKTOP),, SELF=0)
 linux pack-linux:
 	$(HOST_BUILD) $(abspath build)/ziran-cache
 	$(abspath build)/ziran-cache $(HOST_BUILD) $(if $(filter pack-linux,$@),runner-pack-linux,runner)
