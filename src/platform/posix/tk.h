@@ -144,7 +144,7 @@ static void tk_trace(void *data, void (*mark)(ZxValue)) {
   }
 }
 
-static const ZxClass tk_class = {"Tcl interpreter", tk_close, tk_trace};
+static const ZxClass tk_class = {"Tcl interpreter", tk_close, tk_trace, NULL};
 
 static ZxValue tk_text(ZxRuntime *r, Tcl_Obj *obj) {
   int length;
