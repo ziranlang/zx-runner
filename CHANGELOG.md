@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Linux can load UTF-8 buffer services through `zx_c_service_v1` independently of the runtime memory layout.
 - Package host icons directly from the runner repository.
 - Windows opens graphical `.zx` files from Explorer without an extra console. Command-line programs keep their console output.
 - `ziran run` prepares and loads compiled functions on a separate thread, so animated programs no longer miss frames when they start to run faster.

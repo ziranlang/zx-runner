@@ -124,15 +124,18 @@ static ZxValue config_file(ZxRuntime *r, const char *path) {
 }
 
 #ifdef __linux__
-static void check_provider_layout(void *handle, const char *name) {
-  int (*matches)(const uint32_t *, size_t) = dlsym(handle, "zx_provider_abi_v1");
-  /* dlsym also searches dependencies. A dependent library cannot vouch
-     for a provider that was built against another runtime. */
+/* dlsym also searches dependencies. Neither an ABI declaration nor a
+   buffer-only entry may be borrowed from another shared object. */
+static int provider_owns(void *handle, void *symbol) {
   Dl_info info;
   struct link_map *owner = NULL;
-  if (!matches || dlinfo(handle, RTLD_DI_LINKMAP, &owner) || !owner ||
-      !dladdr((void *)matches, &info) ||
-      (uintptr_t)info.dli_fbase != (uintptr_t)owner->l_addr ||
+  return symbol && !dlinfo(handle, RTLD_DI_LINKMAP, &owner) && owner &&
+         dladdr(symbol, &info) && (uintptr_t)info.dli_fbase == (uintptr_t)owner->l_addr;
+}
+
+static void check_provider_layout(void *handle, const char *name) {
+  int (*matches)(const uint32_t *, size_t) = dlsym(handle, "zx_provider_abi_v1");
+  if (!provider_owns(handle, (void *)matches) ||
       !matches(zx_native_layout, sizeof zx_native_layout)) {
     zx_error("native provider %s does not match the runner ABI", name);
   }
@@ -844,7 +847,15 @@ void zx_run_providers_prepare(ZxRuntime *r, RunProviders providers) {
 #else
     void *entry = dlsym(library->library, library->entry);
 #ifdef __linux__
-    check_provider_layout(library->library, library->name);
+    /* The versioned ZxCService entry exchanges only host-owned UTF-8 buffers.
+       Older entry points keep their original runtime layout contract. */
+    if (!strcmp(library->entry, "zx_c_service_v1")) {
+      if (!library->string_service || !provider_owns(library->library, entry)) {
+        zx_error("invalid buffer service entry for %s", library->name);
+      }
+    } else {
+      check_provider_layout(library->library, library->name);
+    }
 #endif
 #endif
     if (!entry) {
