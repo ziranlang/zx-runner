@@ -184,6 +184,53 @@ unsigned char *zx_digest_index(const char digest[65], size_t limit, size_t *size
  */
 enum { CODE_IDENTITY = 128, CODE_HEAD = 192 };
 
+/* Cache the executable digest under its local file identity. A replacement
+ * gets another index, but identical runner bytes use the same code on every
+ * installation. Verification markers themselves stay local to one reader. */
+static int code_reader(char reader[CODE_IDENTITY]) {
+  char stamp[128], key[65];
+  int length = reader_identity(stamp, sizeof stamp);
+  if (!length) {
+    return 0;
+  }
+  ZxSha256 hash = zx_sha256_begin();
+  static const char domain[] = "ziran-code-reader-1";
+  zx_sha256_update(&hash, domain, sizeof domain);
+  zx_sha256_update(&hash, stamp, (size_t)length);
+  zx_sha256_finish(hash, key);
+  size_t size;
+  unsigned char *known = zx_digest_index(key, 64, &size);
+  if (known && size == 64) {
+    memcpy(reader, known, 64);
+    free(known);
+    return 1;
+  }
+  free(known);
+  int fd = open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
+  if (fd < 0) {
+    return 0;
+  }
+  hash = zx_sha256_begin();
+  char block[16384];
+  for (;;) {
+    ssize_t n = read(fd, block, sizeof block);
+    if (n < 0 && errno == EINTR) {
+      continue;
+    }
+    if (n <= 0) {
+      close(fd);
+      if (n < 0) {
+        return 0;
+      }
+      break;
+    }
+    zx_sha256_update(&hash, block, (size_t)n);
+  }
+  zx_sha256_finish(hash, reader);
+  zx_digest_record_index(key, (const unsigned char *)reader, 64);
+  return 1;
+}
+
 /* Opens the folder and names the file. */
 static int code_file(const char digest[65], char reader[CODE_HEAD], char name[80],
                      int create) {
@@ -195,8 +242,7 @@ static int code_file(const char digest[65], char reader[CODE_HEAD], char name[80
   }
   char path[4096], sum[65];
   memset(reader, 0, CODE_HEAD);
-  if (strlen(digest) != 64 || !root || *root != '/' ||
-      !reader_identity(reader, CODE_IDENTITY) ||
+  if (strlen(digest) != 64 || !root || *root != '/' || !code_reader(reader) ||
       snprintf(path, sizeof path, "%s%s/ziran/native", root, suffix) >=
           (int)sizeof path) {
     return -1;
