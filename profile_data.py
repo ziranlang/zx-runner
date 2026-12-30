@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-MOUNTS = {'ziran': '.', 'ziran-compiler': 'src/compiler'}
+MOUNTS = {'ziran': '.', 'ziran-compiler': 'src/compiler',
+          'ziran-ui': 'src/ui', 'ziran-platform': 'src/platform'}
 
 
 def digest(path):

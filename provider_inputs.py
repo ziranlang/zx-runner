@@ -38,6 +38,41 @@ def apple_headers(sdk, units):
                   if not path.startswith(('zx-runner/', 'zx-runtime/', 'spec/zx-spec/')))
 
 
+def provider_sources(sdk, revision, files, shared):
+    """Group each prerequisite under the repository pinned by the SDK."""
+    pins, links = {}, {}
+    for path in sorted(set(map(os.path.normpath, files))):
+        if path.startswith(('zx-runner/', 'zx-runtime/', 'spec/zx-spec/')):
+            continue
+        original = path
+        if path.startswith('modules/'):
+            _, name, path = path.split('/', 2)
+            mount = 'modules/' + name
+        else:
+            name, mount = max(((key, base) for key, base in MOUNTS.items()
+                               if Path(path).is_relative_to(base)), key=lambda pair: len(pair[1]))
+            path = str(Path(path).relative_to(mount))
+        if name not in pins:
+            commit = revision if mount == '.' else git(sdk, 'rev-parse', f'{revision}:{mount}').decode().strip()
+            pins[name] = {'commit': commit, 'files': {}}
+        pin = pins[name]
+        data = git(sdk / mount, 'show', f"{pin['commit']}:{path}")
+        if (sdk / original).is_symlink():
+            links[original] = data.decode()
+            continue
+        digest = hashlib.sha256(data).hexdigest()
+        if shared.get(name, {}).get('files', {}).get(path) == digest:
+            source = Path(mount) / path
+            links[str(source)] = os.path.relpath(Path('zx-runtime') / source, source.parent)
+        else:
+            pin['files'][path] = digest
+    pins = {name: pin for name, pin in pins.items() if pin['files']}
+    for name, pin in pins.items():
+        if name in MOUNTS or len(pin['files']) <= 8:
+            pin['sparse'] = True
+    return pins, links
+
+
 def lock():
     sdk = Path(__file__).resolve().parent.parent
     revision = git(sdk, 'rev-parse', 'HEAD').decode().strip()
@@ -65,7 +100,10 @@ def lock():
         files.extend(dependencies(['--', 'cc', '-std=gnu11', '-Isrc', '-o', '/dev/null', *units], sdk))
     files.extend(android['files']['services.java'].splitlines())
     files.extend(git(sdk, 'ls-tree', '-r', '--name-only', revision, 'android/java',
-                     'android/res', 'src/platform/android').decode().splitlines())
+                     'android/res').decode().splitlines())
+    platform = git(sdk, 'rev-parse', f'{revision}:src/platform').decode().strip()
+    files.extend('src/platform/' + path for path in git(sdk / 'src/platform', 'ls-tree', '-r',
+                 '--name-only', platform, 'android', 'web').decode().splitlines())
     files.extend(['android/build.sh', 'android/build-id.py', 'android/packages.sh',
                   'android/permissions.py', 'android/sqlite_config.h', 'tools/android-object-key.py',
                   'src/compiler/tools/icons.c', 'ziran'])
@@ -80,40 +118,12 @@ def lock():
     headers = apple_headers(sdk, apple)
     files.extend(headers)
     web = web_build.record(sdk, files)
-    files.extend(git(sdk, 'ls-tree', '-r', '--name-only', revision, 'src/platform/web',
+    files.extend(git(sdk, 'ls-tree', '-r', '--name-only', revision,
                      'src/zx/compiled.c', 'src/zx/wasm', 'src/zx/format.ts', 'src/zx/opcodes.ts', 'src/zx/reader.ts',
                      'tools/web', 'tools/windows').decode().splitlines())
     runtime = git(sdk, 'rev-parse', f'{revision}:zx-runtime').decode().strip()
     shared = json.loads(git(sdk / 'zx-runtime', 'show', f'{runtime}:dependencies.json'))
-    pins, links = {}, {}
-    for path in sorted(set(map(os.path.normpath, files))):
-        if path.startswith(('zx-runner/', 'zx-runtime/', 'spec/zx-spec/')):
-            continue
-        if (sdk / path).is_symlink():
-            links[path] = git(sdk, 'show', f'{revision}:{path}').decode()
-            continue
-        if path.startswith('modules/'):
-            _, name, path = path.split('/', 2)
-            mount = 'modules/' + name
-        else:
-            name, mount = max(((key, base) for key, base in MOUNTS.items()
-                               if Path(path).is_relative_to(base)), key=lambda pair: len(pair[1]))
-            path = str(Path(path).relative_to(mount))
-        if name not in pins:
-            commit = revision if mount == '.' else git(sdk, 'rev-parse', f'{revision}:{mount}').decode().strip()
-            pins[name] = {'commit': commit, 'files': {}}
-        pin = pins[name]
-        data = git(sdk / mount, 'show', f"{pin['commit']}:{path}")
-        digest = hashlib.sha256(data).hexdigest()
-        if shared.get(name, {}).get('files', {}).get(path) == digest:
-            source = Path(mount) / path
-            links[str(source)] = os.path.relpath(Path('zx-runtime') / source, source.parent)
-        else:
-            pin['files'][path] = digest
-    pins = {name: pin for name, pin in pins.items() if pin['files']}
-    for name, pin in pins.items():
-        if name in MOUNTS or len(pin['files']) <= 8:
-            pin['sparse'] = True
+    pins, links = provider_sources(sdk, revision, files, shared)
     Path(__file__).with_name('providers.json').write_text(json.dumps(
         {'runtime': runtime, 'modules': pins, 'links': links, 'android': android, 'web': web, 'apple': apple,
          'apple_headers': sorted(set(headers).difference(links))}, sort_keys=True, indent=2) + '\n')
