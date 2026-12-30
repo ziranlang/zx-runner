@@ -21,7 +21,7 @@ runtime = args.runtime.resolve()
 destination = args.destination.resolve()
 lock = locked_inputs()
 if args.apple:
-    wanted = {*lock['apple'], *lock['apple_headers'], 'site/assets/logo-capybara.png'}
+    wanted = {*lock['apple'], *lock['apple_headers']}
     for name, pin in list(lock['modules'].items()):
         mount = Path(MOUNTS.get(name, 'modules/' + name))
         pin['files'] = {path: digest for path, digest in pin['files'].items()
@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
     if args.sdk and args.desktop:
         # A local Makefile needs its matching headers and toolchain scripts.
         # Only standalone builds use the sparse list from the pinned SDK.
-        for name in ('Makefile', 'src', 'modules', 'tools', 'site', 'spec'):
+        for name in ('Makefile', 'src', 'modules', 'tools', 'spec'):
             (root / name).symlink_to((args.sdk / name).resolve(strict=True))
         (root / 'zx-runtime').symlink_to(runtime)
         (root / 'zx-runner').symlink_to(runner)

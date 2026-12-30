@@ -851,7 +851,6 @@
         "android/permissions.py": "e95815ef0ec90aaed1f2f62fc5e4037485e6083b9f68da97d285744c0428e165",
         "android/res/xml/ziran_mesh_network_security.xml": "78c5c61a8606bbdf60be76e25dbf87b727fc3dc6c36a62be98fd2b504e1b14ab",
         "android/sqlite_config.h": "2a9cfa06440a221539652b6540073507d77880c7cd49fa1b509c4f06508225cf",
-        "site/assets/logo-capybara.png": "dc5d2aba9d78d80a285d726df0cbeffb50f0411e649fb1f4b30b0c25a12b2df1",
         "src/accessibility.c": "5db2138756be2e918e060eb4c526d5a83413f71b5678900bbfd60b3a1771f74d",
         "src/accessibility.h": "78b1a2d1f5702060e8cb335810d8c6e2303dbf3dcd7b8bb2c4219d6f86700680",
         "src/app.h": "c778a42aaf2a3a8e4f6af2c1514bcbfa1f1e690b8b773c57d9d5fd89ef247cf5",

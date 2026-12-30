@@ -19,7 +19,7 @@ icons.mkdir(parents=True, exist_ok=True)
 info = {'version': 1, 'author': 'xcode'}
 (assets / 'Contents.json').write_text(json.dumps({'info': info}))
 images = []
-logo = Image.open(Path(runtime) / 'site/assets/logo-capybara.png').convert('RGBA')
+logo = Image.open(Path(runtime) / 'zx-runner/logo-capybara.png').convert('RGBA')
 for size in (16, 32, 128, 256, 512):
     for scale in (1, 2):
         pixels = size * scale

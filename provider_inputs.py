@@ -51,7 +51,7 @@ def lock():
         'FRONTEND_MAKEFILES=', 'RUNNER_STANDALONE=1',
         'WINDOWS_CC=python3 zx-runner/provider_inputs.py $^ -- $(or $(ZIRAN_WINDOWS_CC),x86_64-w64-mingw32-gcc)',
         'build/ziran-run.exe'], cwd=sdk, text=True).splitlines())
-    files.extend(['tools/build-steady.sh', 'tools/desktop.py', 'site/assets/logo-capybara.png',
+    files.extend(['tools/build-steady.sh', 'tools/desktop.py',
                   'src/compiler/tools/cache-retain.c',
                   'src/compiler/driver/cache_retention.h'])
     subprocess.run(['tools/native-env', 'make', '-s', '-j1', 'runner-android'],

@@ -20,16 +20,16 @@ $(RUNNER_LINUX) $(BUILD_DIR)/ziran-run.exe: zx-runner/providers.json zx-runner/h
 ZX_RUN_FLAGS += -DZX_STANDALONE
 WINDOWS_FLAGS += -DZX_STANDALONE
 runner-pack-linux: runner
-	python3 zx-runner/pack.py linux-x86_64 $(RUNNER_LINUX) tools/desktop.py site/assets/logo-capybara.png
+	python3 zx-runner/pack.py linux-x86_64 $(RUNNER_LINUX) tools/desktop.py zx-runner/logo-capybara.png
 runner-pack-windows: runner-windows
-	python3 zx-runner/pack.py windows-x86_64 $(RUNNER_WINDOWS) $(BUILD_DIR)/licenses/av_libglesv2.txt $(BUILD_DIR)/licenses/sqlite3.txt $(BUILD_DIR)/licenses/libcurl-x64.txt site/assets/logo-capybara.png
+	python3 zx-runner/pack.py windows-x86_64 $(RUNNER_WINDOWS) $(BUILD_DIR)/licenses/av_libglesv2.txt $(BUILD_DIR)/licenses/sqlite3.txt $(BUILD_DIR)/licenses/libcurl-x64.txt zx-runner/logo-capybara.png
 else
 runner-pack-linux runner-pack-windows:
 	$(MAKE) -C zx-runner SDK=.. RUNTIME=../zx-runtime $(patsubst runner-pack-%,restore-%,$@)
 	$(MAKE) -C zx-runner SDK=.. RUNTIME=../zx-runtime $(patsubst runner-%,%,$@)
 endif
 runner-pack-web: runner-web
-	python3 zx-runner/pack.py web $(BUILD_DIR)/zx-runner.html $(BUILD_DIR)/zx-runner.js $(BUILD_DIR)/zx-runner-guest.js $(BUILD_DIR)/zx-runner-native-module.mjs $(BUILD_DIR)/zx-runner.wasm site/assets/logo-capybara.png
+	python3 zx-runner/pack.py web $(BUILD_DIR)/zx-runner.html $(BUILD_DIR)/zx-runner.js $(BUILD_DIR)/zx-runner-guest.js $(BUILD_DIR)/zx-runner-native-module.mjs $(BUILD_DIR)/zx-runner.wasm zx-runner/logo-capybara.png
 runner-pack-android: runner-android
 	python3 zx-runner/pack.py android $(BUILD_DIR)/zx-runner.apk
 
