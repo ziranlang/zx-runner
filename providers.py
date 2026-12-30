@@ -14,7 +14,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('runtime', type=Path)
 parser.add_argument('destination', type=Path)
 parser.add_argument('--apple', action='store_true', help='restore only portable renderer dependencies')
-parser.add_argument('--linux', action='store_true', help='mount the local Linux SDK inputs')
+parser.add_argument('--desktop', action='store_true', help='mount the local desktop SDK inputs')
 parser.add_argument('--sdk', type=Path, help='link the existing development sources in place')
 args = parser.parse_args()
 runtime = args.runtime.resolve()
@@ -40,7 +40,7 @@ destination.parent.mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
     root = Path(tmp) / 'sources'
     root.mkdir()
-    if args.sdk and args.linux:
+    if args.sdk and args.desktop:
         # A local Makefile needs its matching headers and toolchain scripts.
         # Only standalone builds use the sparse list from the pinned SDK.
         for name in ('Makefile', 'src', 'modules', 'tools', 'site', 'spec'):

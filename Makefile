@@ -43,13 +43,13 @@ HOSTS := linux windows android web
 RESTORES := $(addprefix restore-,$(HOSTS)) restore-desktop restore-apple
 HOST_TARGETS := apple apple-spec ios install-ios display-test $(HOSTS) $(addprefix pack-,$(HOSTS)) $(RESTORES) restore-hosts
 ifneq ($(filter $(HOST_TARGETS),$(MAKECMDGOALS)),)
-LOCAL_LINUX := $(if $(SDK),$(filter linux pack-linux restore-linux,$(MAKECMDGOALS)))
-PROVIDERS := .deps/hosts-$(shell python3 -c 'from profile_data import ROOT, digest; print(digest(ROOT / "providers.json")[:16])' )-$(REVISION)$(if $(SDK),-local)$(if $(LOCAL_LINUX),-linux)
+LOCAL_DESKTOP := $(if $(SDK),$(filter linux pack-linux restore-linux windows pack-windows restore-windows restore-desktop,$(MAKECMDGOALS)))
+PROVIDERS := .deps/hosts-$(shell python3 -c 'from profile_data import ROOT, digest; print(digest(ROOT / "providers.json")[:16])' )-$(REVISION)$(if $(SDK),-local)$(if $(LOCAL_DESKTOP),-desktop)
 endif
 .PHONY: $(HOST_TARGETS)
 $(filter-out restore-apple,$(RESTORES)): restore-hosts
 restore-hosts restore-apple: $(if $(SDK),,restore)
-	python3 providers.py $(RUNTIME) $(PROVIDERS)$(if $(filter restore-apple,$@),-apple --apple) $(if $(SDK),--sdk $(SDK)) $(if $(LOCAL_LINUX),--linux)
+	python3 providers.py $(RUNTIME) $(PROVIDERS)$(if $(filter restore-apple,$@),-apple --apple) $(if $(SDK),--sdk $(SDK)) $(if $(LOCAL_DESKTOP),--desktop)
 
 HOST_BUILD = $(MAKE) -C $(PROVIDERS) FRONTEND_MAKEFILES= RUNNER_STANDALONE=1 BUILD_DIR=$(abspath build)
 linux pack-linux:
