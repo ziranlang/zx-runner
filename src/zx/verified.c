@@ -22,6 +22,7 @@
 #include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 /* The application root, shared with the installed-app registry (see
@@ -94,8 +95,21 @@ static void store_marker(const char digest[65], const void *record, size_t size)
   if (snprintf(store, sizeof store, "%s/verified", root) >= (int)sizeof store) {
     return;
   }
-  if (mkdir(root, 0700) && errno != EEXIST) {
-    return;
+  if (mkdir(root, 0700) && errno == ENOENT) {
+    /* Nothing of ours is in the data folder yet. */
+    char parent[4096];
+    char *end = memcpy(parent, root, strlen(root) + 1);
+    end = strrchr(end, '/');
+    if (!end || end == parent) {
+      return;
+    }
+    *end = 0;
+    if (mkdir(parent, 0700) && errno != EEXIST) {
+      return;
+    }
+    if (mkdir(root, 0700) && errno != EEXIST) {
+      return;
+    }
   }
   if (mkdir(store, 0700) && errno != EEXIST) {
     return;
@@ -176,6 +190,49 @@ unsigned char *zx_digest_index(const char digest[65], size_t limit, size_t *size
   }
   close(fd);
   return NULL;
+}
+
+/* The key under which an image file's digest is kept, or 0 when it cannot be. A file
+ * from the last seconds can change again without another time, so it is hashed each
+ * time. A file without a name never comes back. */
+static int image_stamp(int fd, size_t size, char key[65]) {
+  static const char domain[] = "ziran-image-file-1";
+  struct stat st;
+  if (fstat(fd, &st) || !S_ISREG(st.st_mode) || !st.st_nlink ||
+      (uint64_t)st.st_size != size || st.st_ctim.tv_sec + 2 >= time(NULL)) {
+    return 0;
+  }
+  int64_t stamp[] = {(int64_t)st.st_dev,          (int64_t)st.st_ino,
+                     (int64_t)st.st_size,         (int64_t)st.st_mtim.tv_sec,
+                     (int64_t)st.st_mtim.tv_nsec, (int64_t)st.st_ctim.tv_sec,
+                     (int64_t)st.st_ctim.tv_nsec};
+  ZxSha256 hash = zx_sha256_begin();
+  zx_sha256_update(&hash, domain, sizeof domain);
+  zx_sha256_update(&hash, stamp, sizeof stamp);
+  zx_sha256_finish(hash, key);
+  return 1;
+}
+
+void zx_image_file_digest(int fd, const void *bytes, size_t size, char digest[65]) {
+  char key[65], after[65];
+  /* A small image is hashed sooner than its record is read. */
+  int kept = size >= 256 * 1024 && image_stamp(fd, size, key);
+  if (kept) {
+    size_t length = 0;
+    unsigned char *known = zx_digest_index(key, 64, &length);
+    if (known && length == 64) {
+      memcpy(digest, known, 64);
+      digest[64] = 0;
+      free(known);
+      return;
+    }
+    free(known);
+  }
+  zx_sha256_hex(bytes, size, digest);
+  /* Only when the file did not change while it was read. */
+  if (kept && image_stamp(fd, size, after) && !strcmp(key, after)) {
+    zx_digest_record_index(key, (const unsigned char *)digest, 64);
+  }
 }
 
 /* Machine code that this file wrote for an image, one file for each image in the

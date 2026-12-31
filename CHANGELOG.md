@@ -7,6 +7,7 @@
 - Package host icons directly from the runner repository.
 - Windows opens graphical `.zx` files from Explorer without an extra console. Command-line programs keep their console output.
 - `ziran run` prepares and loads compiled functions on a separate thread, so animated programs no longer miss frames when they start to run faster.
+- On Linux, unchanged programs of 256 KB or more are hashed on their first launch only, and launch records are also kept on a new computer without a Ziran data folder.
 - On Linux x86-64, programs of 256 KB or more start faster from the second launch on. The runner keeps their machine code in the compiler cache and checks each function before use. `ZIRAN_KEEP_CODE=0` turns this off. Programs of 4 MB or more take memory from the system in larger steps.
 - Launch pre-opened POSIX images and `ziran run` programs with application arguments isolated from runner options, including `--help`.
 - Load the Linux tray provider for direct ZX applications that import it.

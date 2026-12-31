@@ -27,6 +27,9 @@ void zx_load_image_fd_known(struct ZxRuntime *, int fd, const char *name,
 unsigned char *zx_digest_index(const char digest[65], size_t limit, size_t *size);
 void zx_digest_record_index(const char digest[65], const unsigned char *data,
                             size_t size);
+/* The SHA-256 of an open image file mapped at BYTES. An unchanged file is hashed on its
+ * first launch only: later ones find the digest by the file's identity and times. */
+void zx_image_file_digest(int fd, const void *bytes, size_t size, char digest[65]);
 /* The code that zx_code_kept gave to an earlier launch of the image, or NULL. It stays
  * until the process ends. */
 const void *zx_kept_code_open(const char digest[65], size_t *size);

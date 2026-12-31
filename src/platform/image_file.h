@@ -107,7 +107,17 @@ void zx_load_image_fd_known(ZxRuntime *r, int fd, const char *name,
   zx_load_image_file(r, name, bindings);
 #else
   size_t size = 0;
+#if defined(__linux__) && !defined(__ANDROID__)
+  /* Mapping closes FD. The digest also needs the file's identity and times. */
+  int file = digest[0] ? -1 : fcntl(fd, F_DUPFD_CLOEXEC, 3);
+#endif
   unsigned char *bytes = zx_posix_map_file(fd, name, &size);
+#if defined(__linux__) && !defined(__ANDROID__)
+  if (file >= 0) {
+    zx_image_file_digest(file, bytes, size, digest);
+    close(file);
+  }
+#endif
   launch_image(r, bytes, size, name, bindings, digest);
 #endif
 }
