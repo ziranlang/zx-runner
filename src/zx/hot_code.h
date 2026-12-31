@@ -7,7 +7,12 @@
  * into LIBRARY, LIBRARY.1 and so on. When nothing new is busy, one LIBRARY of them all
  * takes their place. Later runs of the same image load it at the start. DIGEST names
  * the image. The runtime must hold the image already. ZIRAN_HOT_CODE names the seconds
- * of computing before the first look, or 0 to interpret everything. */
+ * of computing before the first look, or 0 to interpret everything.
+ *
+ * Launches that are over sooner add up in LIBRARY.seen, with the functions they used.
+ * The one that completes the time leaves the compiler running for the next ones. */
 void zx_hot_code_begin(ZxRuntime *, int image, const char *digest, const char *library,
                        const char *compiler);
+/* Call when the program has ended, before disposing of the runtime. */
+void zx_hot_code_end(void);
 #endif

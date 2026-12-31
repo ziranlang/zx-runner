@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <inttypes.h>
 #include <limits.h>
+#include <math.h>
 #include <pthread.h>
 #include <signal.h>
 #include <spawn.h>
@@ -35,6 +36,10 @@ static const double HOT_LOOK_SECONDS = 0.5;
 /* A second of interpreting is one to two billion steps. Less than a tenth of
    the time is not worth another library. */
 static const double HOT_WORK_PER_SECOND = 1e8;
+/* Compiled functions save nothing worth writing a file for in a shorter launch. */
+static const double HOT_LAUNCH_SECONDS = 0.01;
+/* The time to add up again before another try, when no library came of the last one. */
+static const double HOT_RETRY_SECONDS = 60;
 
 /* Work for the thread that waits for the compiler. Writing files, starting a process
  * and loading a library each stop their thread for many milliseconds, which would show
@@ -52,10 +57,12 @@ static struct {
   ZxRuntime *runtime;
   int image, libraries, rounds, joining, compiling;
   HotJob job;
-  double next, since, join; /* Seconds of processor time. */
-  double *before;           /* The work of each function when it was last looked at. */
+  double after, next, since, join; /* Seconds of processor time. */
+  double *before; /* The work of each function when it was last looked at. */
   unsigned char *asked;
   char digest[65], *library, *program;
+  pid_t process;
+  pthread_t thread;
 } hot;
 
 static void hot_stop(void) {
@@ -262,12 +269,10 @@ static void *hot_work(void *data) {
   return NULL;
 }
 
-/* Takes CHOSEN. */
-static void hot_compile(unsigned char *chosen) {
-  HotJob *job = &hot.job;
+/* Names the files of the next library, or of one that joins all PARTS. */
+static int hot_files(HotJob *job, int parts) {
   char end[32];
   snprintf(end, sizeof end, ".%d.", (int)getpid());
-  int parts = hot.joining ? hot.libraries : 0;
   snprintf(job->others, sizeof job->others, "%d", parts);
   int fits = (parts ? snprintf(job->library, PATH_MAX, "%s", hot.library) < PATH_MAX
                     : hot_path(job->library, "")) &&
@@ -275,12 +280,21 @@ static void hot_compile(unsigned char *chosen) {
              snprintf(job->image, PATH_MAX, "%szx", job->staged) < PATH_MAX &&
              snprintf(job->profile, PATH_MAX, "%sprofile", job->staged) < PATH_MAX &&
              strlen(job->staged) + 3 <= PATH_MAX;
+  if (fits) {
+    strcat(job->staged, "so");
+  }
+  return fits;
+}
+
+/* Takes CHOSEN. */
+static void hot_compile(unsigned char *chosen) {
+  HotJob *job = &hot.job;
+  int fits = hot_files(job, hot.joining ? hot.libraries : 0);
   job->chosen = chosen;
   atomic_store(&job->done, 0);
   pthread_t thread;
   sigset_t all, old;
   if (fits) {
-    strcat(job->staged, "so");
     sigfillset(&all);
     pthread_sigmask(SIG_SETMASK, &all, &old);
     hot.compiling = !pthread_create(&thread, NULL, hot_work, job);
@@ -349,6 +363,95 @@ static void hot_look(ZxRuntime *r) {
   }
 }
 
+/* What short launches leave for the next one: the seconds they took together, and a
+ * byte for each function that one of them used. */
+typedef struct {
+  char magic[8];
+  double seconds;
+  unsigned char used[];
+} HotSeen;
+
+static const char hot_seen_magic[8] = "ZXSEEN1";
+
+/* Adds what earlier launches left to SEEN. A file that is not whole counts as none. */
+static void hot_seen_add(HotSeen *seen, const char *path, size_t size) {
+  HotSeen *old = malloc(size);
+  int file = open(path, O_RDONLY | O_CLOEXEC);
+  if (old && file >= 0 && read(file, old, size) == (ssize_t)size &&
+      !memcmp(old->magic, hot_seen_magic, sizeof old->magic) &&
+      isfinite(old->seconds)) {
+    seen->seconds += old->seconds;
+    for (size_t i = 0; i < size - sizeof *old; i++) {
+      seen->used[i] |= old->used[i];
+    }
+  }
+  if (file >= 0) {
+    close(file);
+  }
+  free(old);
+}
+
+/* Replaces the file at once, so another launch never reads half of it. */
+static int hot_seen_store(const HotSeen *seen, const char *path, size_t size) {
+  char staged[PATH_MAX];
+  if (snprintf(staged, sizeof staged, "%s.%d", path, (int)getpid()) >= PATH_MAX) {
+    return 0;
+  }
+  int file = open(staged, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+  if (file < 0) {
+    return 0;
+  }
+  int whole = write(file, seen, size) == (ssize_t)size;
+  if (close(file) || !whole || rename(staged, path)) {
+    unlink(staged);
+    return 0;
+  }
+  return 1;
+}
+
+void zx_hot_code_end(void) {
+  ZxRuntime *r = hot.runtime;
+  int own = hot.process == getpid();
+  hot.process = 0; /* Once. */
+  /* A program that compiled something, or started with it, has what it needs. */
+  if (!r || !own || !pthread_equal(hot.thread, pthread_self()) || hot.image < 0 ||
+      hot.compiling || hot.libraries || hot.rounds) {
+    return;
+  }
+  struct timespec clock;
+  uint32_t count = r->program.function_count;
+  size_t size = sizeof(HotSeen) + count;
+  char path[PATH_MAX];
+  if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &clock) ||
+      snprintf(path, sizeof path, "%s.seen", hot.library) >= PATH_MAX) {
+    return;
+  }
+  double used = (double)clock.tv_sec + (double)clock.tv_nsec / 1e9;
+  HotSeen *seen = used < HOT_LAUNCH_SECONDS ? NULL : calloc(1, size);
+  if (!seen) {
+    return;
+  }
+  memcpy(seen->magic, hot_seen_magic, sizeof seen->magic);
+  seen->seconds = used;
+  for (uint32_t i = 0; i < count; i++) {
+    seen->used[i] = zx_steps_entered(r, i) != 0;
+  }
+  hot_seen_add(seen, path, size);
+  int enough = seen->seconds >= hot.after;
+  if (enough) {
+    seen->seconds = -HOT_RETRY_SECONDS;
+  }
+  /* Without the file every launch would start a compiler. */
+  if (hot_seen_store(seen, path, size) && enough && hot_files(&hot.job, 0)) {
+    int profile = hot_profile(seen->used);
+    if (profile >= 0) {
+      hot_spawn(&hot.job, profile);
+      close(profile);
+    }
+  }
+  free(seen);
+}
+
 void zx_hot_code_begin(ZxRuntime *r, int image, const char *digest, const char *library,
                        const char *compiler) {
   hot.runtime = r;
@@ -359,7 +462,10 @@ void zx_hot_code_begin(ZxRuntime *r, int image, const char *digest, const char *
   hot.before = calloc(r->program.function_count + 1, sizeof *hot.before);
   const char *after = getenv("ZIRAN_HOT_CODE");
   hot.asked = calloc(r->program.function_count + 1, 1);
-  hot.next = after && atof(after) > 0 ? atof(after) : HOT_AFTER_SECONDS;
+  hot.after = after && atof(after) > 0 ? atof(after) : HOT_AFTER_SECONDS;
+  hot.next = hot.after;
+  hot.process = getpid();
+  hot.thread = pthread_self();
   if (!hot.library || !hot.program || !hot.before || !hot.asked) {
     zx_error("out of memory");
   }
@@ -370,6 +476,7 @@ void zx_hot_code_begin(ZxRuntime *r, int image, const char *digest, const char *
     }
   }
   zx_steps_busy = hot_look;
+  atexit(zx_hot_code_end); /* A program can end the process itself. */
   if (hot.libraries > 1) {
     hot_join(1);
   }

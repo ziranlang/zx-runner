@@ -959,6 +959,7 @@ void zx_run_code_begin(ZxRuntime *runtime, RunProviders *providers) {
 }
 
 void zx_run_code_end(void) {
+  zx_hot_code_end();
   ZxRuntime *runtime = code_runtime;
   code_runtime = NULL;
   if (!runtime || code_process != getpid() ||

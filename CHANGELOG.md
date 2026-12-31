@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- `ziran run` also compiles the functions of programs that end within a second. Their launches add up in the native cache, and a second of them starts the compiler for every function they used. Launches under 10 ms do not count.
 - Direct Linux images load the audio service when they import it.
 - Linux applications can open resizable windows from one running image and share their existing state.
 - Linux can load UTF-8 buffer services through `zx_c_service_v1` independently of the runtime memory layout.
