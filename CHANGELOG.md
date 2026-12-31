@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Linux applications can open resizable windows from one running image and share their existing state.
 - Linux can load UTF-8 buffer services through `zx_c_service_v1` independently of the runtime memory layout.
 - Package host icons directly from the runner repository.
 - Windows opens graphical `.zx` files from Explorer without an extra console. Command-line programs keep their console output.
