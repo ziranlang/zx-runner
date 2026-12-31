@@ -276,6 +276,7 @@ static const RunLibrary standard[] = {
     [FIRST_SERVICE] = {.name = "clipboard",
                        .entry = "zx_timed_clipboard_prepare",
                        .path = "$ORIGIN/zx-clipboard.so"},
+    {.name = "audio", .entry = "zx_audio_prepare", .path = "$ORIGIN/zx-audio.so"},
     {.name = "desktop", .entry = "zx_desktop_prepare", .path = "$ORIGIN/zx-desktop.so"},
     {.name = "http", .entry = "zx_http_prepare", .path = "$ORIGIN/zx-http.so"},
     {.name = "namespace",

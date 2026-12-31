@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Direct Linux images load the audio service when they import it.
 - Linux applications can open resizable windows from one running image and share their existing state.
 - Linux can load UTF-8 buffer services through `zx_c_service_v1` independently of the runtime memory layout.
 - Package host icons directly from the runner repository.
