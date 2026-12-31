@@ -17,7 +17,7 @@ with Path(__file__).with_name('hello.zx').open('rb') as image:
         assert result.returncode == 0 and result.stdout.strip() == b'Hello World', result
         # The compiler driver passes the image through a launch configuration.
         with tempfile.TemporaryFile('w+') as config:
-            json.dump({'root': '/guest', 'libraries': [], 'imageFd': fd}, config)
+            json.dump({'root': '/guest', 'libraries': [], 'imageFd': fd, 'imageDigest': ''}, config)
             config.seek(0)
             launch = dict(os.environ, ZIRAN_RUN_CONFIG_FD=str(config.fileno()))
             result = subprocess.run(['/guest/hello.zx', option, 'two words'], executable=runner,
