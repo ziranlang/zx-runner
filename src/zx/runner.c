@@ -110,6 +110,10 @@ RunView zx_run_view_prepare(ZxRuntime *r) {
   zx_error("the Windows runner has no graphical host");
 #endif
 }
+
+void zx_run_view_take_over(ZxRuntime *r) {
+  (void)r;
+}
 #else
 static ZxValue config_read(ZxRuntime *r, int fd, const char *path) {
   size_t length;
@@ -142,6 +146,12 @@ static void check_provider_layout(void *handle, const char *name) {
 }
 #endif
 
+static void (*view_take_over)(ZxRuntime *);
+
+void zx_run_view_take_over(ZxRuntime *r) {
+  view_take_over(r);
+}
+
 RunView zx_run_view_prepare(ZxRuntime *r) {
   void *view = dlopen("$ORIGIN/zx-view.so", RTLD_NOW | RTLD_GLOBAL);
   if (!view) {
@@ -153,7 +163,8 @@ RunView zx_run_view_prepare(ZxRuntime *r) {
   void (*prepare)(ZxRuntime *) = dlsym(view, "zx_view_prepare");
   RunView run = dlsym(view, "zx_ui_run");
   double (**timers)(ZxRuntime *, int) = dlsym(view, "zx_ui_timers");
-  if (!prepare || !run || !timers) {
+  view_take_over = dlsym(view, "zx_ui_take_over");
+  if (!prepare || !run || !timers || !view_take_over) {
     zx_error("incompatible ZX graphical host");
   }
   /* The runner's document keeps the timers and the window runs them. */

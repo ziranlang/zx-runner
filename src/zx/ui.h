@@ -142,6 +142,8 @@ const char *zx_ui_pending_text(void);
 const char *zx_ui_input_tag(void);
 void zx_ui_close(void);
 int zx_ui_run(ZxRuntime *);
+/* Takes the place of a running window of the same app. Call it before the program. */
+void zx_ui_take_over(ZxRuntime *);
 /* Let modules read the window size before the window opens. They get the default size
  * first and the real one with the first frame. */
 void zx_ui_prepare(ZxRuntime *);

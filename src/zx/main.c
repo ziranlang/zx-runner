@@ -390,6 +390,15 @@ int main(int argc, char **argv) {
       zx_launch_call_json(&runtime, zx_utf8(&runtime, name),
                           zx_utf8(&runtime, arguments));
     } else {
+#if defined(ZIRAN_UI)
+      if (view && show) {
+        zx_ui_take_over(&runtime);
+      }
+#elif defined(ZIRAN_CONFIGURABLE_RUNNER)
+      if (view && show) {
+        zx_run_view_take_over(&runtime);
+      }
+#endif
       zx_start(&runtime);
     }
     if (view && show) {
