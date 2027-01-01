@@ -54,8 +54,7 @@ restore-hosts restore-apple: $(if $(SDK),,restore)
 # The pinned sources do not hold Ziran's C compiler, so CC builds their tools.
 HOST_BUILD = $(MAKE) -C $(PROVIDERS) FRONTEND_MAKEFILES= RUNNER_STANDALONE=1 BUILD_DIR=$(abspath build)$(if $(LOCAL_DESKTOP),, SELF=0)
 linux pack-linux:
-	$(HOST_BUILD) $(abspath build)/ziran-cache
-	$(abspath build)/ziran-cache $(HOST_BUILD) $(if $(filter pack-linux,$@),runner-pack-linux,runner)
+	$(HOST_BUILD) $(if $(filter pack-linux,$@),runner-pack-linux,runner)
 windows pack-windows android pack-android web pack-web:
 	$(HOST_BUILD) runner-$@
 
