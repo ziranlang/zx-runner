@@ -14,25 +14,18 @@
 #include <unistd.h>
 
 static int snapshot_index(void) {
-  const char *root = getenv("XDG_CACHE_HOME");
-  const char *suffix = "/ziran";
-  if (!root || !*root) {
-    root = getenv("HOME");
-    suffix = "/.cache/ziran";
-  }
-  char path[4096];
-  if (!root || *root != '/' ||
-      snprintf(path, sizeof path, "%s%s", root, suffix) >= (int)sizeof path) {
+  const char *root = getenv("XDG_RUNTIME_DIR");
+  if (!root || *root != '/') {
     return -1;
   }
   struct stat st;
-  int dir = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  int dir = open(root, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
   if (dir < 0) {
     return -1;
   }
   int fd = -1;
   if (!fstat(dir, &st) && st.st_uid == geteuid() && !(st.st_mode & 077)) {
-    fd = openat(dir, "image-locks",
+    fd = openat(dir, "ziran-images",
                 O_CREAT | O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
     if (fd >= 0 && (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_uid != geteuid() ||
                     st.st_nlink != 1 || (st.st_mode & 077) || st.st_size)) {

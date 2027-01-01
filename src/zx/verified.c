@@ -1,10 +1,15 @@
-/* The launch digest store for resident image launches: `<apps root>/verified/`
-   holds one marker file per verified digest. A digest enters the store when a
-   launch fully checks its image; later launches of the same image skip the
-   checked decode, as long as the same program reads it. The store lives under the
-   application root, the same trust domain as the installed-app registry, so marker
-   presence means the runtime itself completed a checked launch of exactly those bytes.
- */
+/* What a launch found out about an image, for the next launch of the same image.
+
+   A program that lies in a build folder, or among the installed apps, has a place for
+   this: one file beside it, NAME.zx.code. A new version of the image replaces what is
+   there, so nothing piles up. Other programs leave nothing.
+
+   The file names the image by its digest. Each part of it also names the program that
+   wrote it, because another reader may refuse what this one took:
+
+     image     the time stamps of the image file, which save hashing it again
+     checked   the headers are valid, and which functions call builtins
+     code      machine code. The runtime checks it, only as much as a launch uses. */
 
 #include "runtime.h"
 
@@ -25,174 +30,275 @@
 #include <time.h>
 #include <unistd.h>
 
-/* The application root, shared with the installed-app registry (see
-   src/zx/apps.c): an explicit ZIRAN_APPS_ROOT, or the XDG data home. */
-static const char *verified_root(void) {
-  static char root[4096];
-  const char *override_root = getenv("ZIRAN_APPS_ROOT");
-  if (override_root && *override_root) {
-    return override_root;
-  }
-  const char *xdg = getenv("XDG_DATA_HOME");
-  if (xdg && *xdg) {
-    if (snprintf(root, sizeof root, "%s/ziran/apps", xdg) < (int)sizeof root) {
-      return root;
-    }
-  }
-  const char *home = getenv("HOME");
-  if (!home || !*home) {
-    return NULL;
-  }
-  if (snprintf(root, sizeof root, "%s/.local/share/ziran/apps", home) >=
-      (int)sizeof root) {
-    return NULL;
-  }
-  return root;
+typedef struct {
+  char magic[8], image[64], reserved[56];
+} KeptHead;
+
+typedef struct {
+  char name[16];
+  char program[64]; /* The digest of the program that wrote it, or zeros. */
+  char stamp[96];   /* The identity of the file of that program. */
+  char sum[64];     /* Of all this and, except for code, of the data. */
+  uint64_t size;
+  char reserved[8];
+} KeptPart; /* The data starts and ends at a multiple of 64 bytes. */
+
+static const char kept_magic[8] = "ZXKEPT1";
+
+static struct {
+  char path[PATH_MAX], image[65];
+  const char *file;
+  size_t size;
+} kept;
+
+static size_t whole(size_t size) {
+  return (size + 63) & ~(size_t)63;
 }
 
-static int marker_path(const char digest[65], char *path, size_t size) {
-  const char *root = verified_root();
-  return root && snprintf(path, size, "%s/verified/%s", root, digest) < (int)size;
+/* The folder of the installed apps, shared with their registry (see src/zx/apps.c),
+   lies in the user's data folder. Other apps are beside it. */
+static int data_folder(char *folder, size_t size) {
+  const char *data = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
+  int length = data && *data == '/'   ? snprintf(folder, size, "%s/", data)
+               : home && *home == '/' ? snprintf(folder, size, "%s/.local/share/", home)
+                                      : -1;
+  return length > 0 && length < (int)size;
 }
 
-/* Names this program's file. Another reader may refuse what this one took, so a
-   marker holds only for the file that wrote it. An update changes the time of the
-   last change even when it keeps the file's own date. */
-static int reader_identity(char *text, size_t size) {
+int zx_kept_image_place(const char *image, char *place, size_t size) {
+  char *path = realpath(image, NULL), folder[PATH_MAX];
+  int found = path &&
+              (strstr(path, "/build/") || (data_folder(folder, sizeof folder) &&
+                                           !strncmp(path, folder, strlen(folder)))) &&
+              snprintf(place, size, "%s", path) < (int)size;
+  free(path);
+  return found;
+}
+
+void zx_kept_place(const char *place) {
+  /* The code of a program that runs can lie in the old file, so it stays mapped. */
+  memset(&kept, 0, sizeof kept);
+  if (place && snprintf(kept.path, sizeof kept.path, "%s.code", place) >=
+                   (int)sizeof kept.path) {
+    kept.path[0] = 0;
+  }
+}
+
+void zx_kept_folder(const char *file) {
+  char path[PATH_MAX];
+  const char *end = strrchr(file, '/');
+  if (!end || end == file || end - file >= PATH_MAX) {
+    return;
+  }
+  memcpy(path, file, (size_t)(end - file));
+  path[end - file] = 0;
+  if (mkdir(path, 0777) && errno == ENOENT) {
+    zx_kept_folder(path);
+    mkdir(path, 0777);
+  }
+}
+
+/* Names this program's file. An update changes the time of the last change even when it
+   keeps the file's own date. */
+static int reader_stamp(char stamp[96]) {
   struct stat status;
-  if (stat("/proc/self/exe", &status)) {
-    return 0;
-  }
-  int length = snprintf(
-      text, size, "%llx %llx %llx %llx %lx\n", (unsigned long long)status.st_dev,
-      (unsigned long long)status.st_ino, (unsigned long long)status.st_size,
-      (unsigned long long)status.st_ctim.tv_sec, (unsigned long)status.st_ctim.tv_nsec);
-  return length > 0 && length < (int)size ? length : 0;
+  memset(stamp, 0, 96);
+  return !stat("/proc/self/exe", &status) &&
+         snprintf(stamp, 96, "%llx %llx %llx %llx %lx",
+                  (unsigned long long)status.st_dev, (unsigned long long)status.st_ino,
+                  (unsigned long long)status.st_size,
+                  (unsigned long long)status.st_ctim.tv_sec,
+                  (unsigned long)status.st_ctim.tv_nsec) < 96;
 }
 
-int zx_digest_verified(const char digest[65]) {
-  char path[4200], reader[128], marker[128];
-  int length = reader_identity(reader, sizeof reader);
-  if (!length || !marker_path(digest, path, sizeof path)) {
-    return 0;
-  }
-  int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+static int reader_digest(char digest[65]) {
+  int fd = open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
   if (fd < 0) {
     return 0;
   }
-  ssize_t count = read(fd, marker, sizeof marker);
-  close(fd);
-  return count == length && !memcmp(marker, reader, (size_t)length);
-}
-
-static void store_marker(const char digest[65], const void *record, size_t size) {
-  char path[4200];
-  const char *root = verified_root();
-  if (!marker_path(digest, path, sizeof path)) {
-    return;
-  }
-  char store[4096];
-  if (snprintf(store, sizeof store, "%s/verified", root) >= (int)sizeof store) {
-    return;
-  }
-  if (mkdir(root, 0700) && errno == ENOENT) {
-    /* Nothing of ours is in the data folder yet. */
-    char parent[4096];
-    char *end = memcpy(parent, root, strlen(root) + 1);
-    end = strrchr(end, '/');
-    if (!end || end == parent) {
-      return;
-    }
-    *end = 0;
-    if (mkdir(parent, 0700) && errno != EEXIST) {
-      return;
-    }
-    if (mkdir(root, 0700) && errno != EEXIST) {
-      return;
-    }
-  }
-  if (mkdir(store, 0700) && errno != EEXIST) {
-    return;
-  }
-  /* A marker that is cut short, or mixed from two programs, vouches for nothing. */
-  int fd = open(
-      path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
-  if (fd >= 0) {
-    ssize_t written = write(fd, record, size);
-    (void)written;
-    close(fd);
-  }
-}
-
-void zx_digest_record(const char digest[65]) {
-  char reader[128];
-  int length = reader_identity(reader, sizeof reader);
-  if (length) {
-    store_marker(digest, reader, (size_t)length);
-  }
-}
-
-/* Bind the index to both the image key and the reader. A partial write,
- * a swapped file or a changed executable requires another checked load. */
-static void index_digest(const char digest[65], const void *record, size_t length,
-                         char sum[65]) {
   ZxSha256 hash = zx_sha256_begin();
-  zx_sha256_update(&hash, digest, 64);
-  zx_sha256_update(&hash, record, length);
+  char block[65536];
+  ssize_t n;
+  while ((n = read(fd, block, sizeof block)) > 0 || (n < 0 && errno == EINTR)) {
+    zx_sha256_update(&hash, block, n > 0 ? (size_t)n : 0);
+  }
+  close(fd);
+  zx_sha256_finish(hash, digest);
+  return !n;
+}
+
+static void part_sum(const char image[64], const KeptPart *part, const void *data,
+                     char sum[65]) {
+  ZxSha256 hash = zx_sha256_begin();
+  zx_sha256_update(&hash, image, 64);
+  zx_sha256_update(&hash, part, offsetof(KeptPart, sum));
+  zx_sha256_update(&hash, &part->size, sizeof part->size);
+  if (strcmp(part->name, "code")) {
+    zx_sha256_update(&hash, data, part->size);
+  }
   zx_sha256_finish(hash, sum);
 }
 
-void zx_digest_record_index(const char digest[65], const unsigned char *data,
-                            size_t size) {
-  char reader[128];
-  int length = reader_identity(reader, sizeof reader);
-  if (!length || !size || size > SIZE_MAX - sizeof reader - 65) {
-    return;
+/* Maps the file, unless it is mapped or somebody else can write it. */
+static int kept_open(void) {
+  if (kept.file || !kept.path[0]) {
+    return kept.file != NULL;
   }
-  size_t end = length + size;
-  char *record = malloc(end + 65);
-  if (record) {
-    memcpy(record, reader, length);
-    memcpy(record + length, data, size);
-    index_digest(digest, record, end, record + end);
-    store_marker(digest, record, end + 65);
-    free(record);
-  }
-}
-
-unsigned char *zx_digest_index(const char digest[65], size_t limit, size_t *size) {
-  char path[4200], reader[128], sum[65];
-  int length = reader_identity(reader, sizeof reader);
-  if (!length || !marker_path(digest, path, sizeof path)) {
-    return NULL;
-  }
-  int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
-  if (fd < 0) {
-    return NULL;
-  }
+  int fd = open(kept.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
   struct stat st;
-  unsigned char *record = NULL;
-  if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > length + 65 &&
-      (uint64_t)st.st_size - length - 65 <= limit) {
-    size_t end = (size_t)st.st_size - 65;
-    record = malloc(end + 65);
-    if (record) {
-      if (read(fd, record, end + 65) == st.st_size && !memcmp(record, reader, length)) {
-        index_digest(digest, record, end, sum);
-        if (!memcmp(record + end, sum, 65)) {
-          close(fd);
-          *size = end - length;
-          return memmove(record, record + length, *size);
-        }
-      }
-      free(record);
-    }
+  if (fd < 0) {
+    return 0;
+  }
+  void *file = MAP_FAILED;
+  if (!fstat(fd, &st) && S_ISREG(st.st_mode) &&
+      (st.st_uid == geteuid() || !st.st_uid) && !(st.st_mode & 022) &&
+      st.st_size > (off_t)sizeof(KeptHead) && st.st_size <= INT_MAX) {
+    file = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
   }
   close(fd);
+  if (file == MAP_FAILED) {
+    return 0;
+  }
+  if (memcmp(file, kept_magic, sizeof kept_magic)) {
+    munmap(file, (size_t)st.st_size);
+    return 0;
+  }
+  kept.file = file;
+  kept.size = (size_t)st.st_size;
+  return 1;
+}
+
+static const KeptPart *next_part(const KeptPart *part) {
+  size_t at =
+      part ? (size_t)((const char *)part - kept.file) + sizeof *part + whole(part->size)
+           : sizeof(KeptHead);
+  const KeptPart *next = (const KeptPart *)(const void *)(kept.file + at);
+  return at + sizeof *next <= kept.size &&
+                 next->size <= kept.size - at - sizeof *next &&
+                 whole(next->size) <= kept.size - at - sizeof *next
+             ? next
+             : NULL;
+}
+
+/* The part that is whole and belongs to this image. */
+static const KeptPart *find_part(const char *name) {
+  const KeptPart *part = NULL;
+  char sum[65];
+  while (kept_open() && (part = next_part(part))) {
+    if (!strncmp(part->name, name, sizeof part->name)) {
+      part_sum(((const KeptHead *)(const void *)kept.file)->image, part, part + 1, sum);
+      return memcmp(sum, part->sum, 64) ? NULL : part;
+    }
+  }
   return NULL;
 }
 
-/* The key under which an image file's digest is kept, or 0 when it cannot be. A file
+/* The first image that is loaded after zx_kept_place is the program itself. */
+static int own_image(const char digest[65]) {
+  if (!kept.path[0] || strlen(digest) != 64) {
+    return 0;
+  }
+  if (!kept.image[0]) {
+    memcpy(kept.image, digest, 65);
+  }
+  return !strcmp(kept.image, digest);
+}
+
+static int same_image(const char digest[65]) {
+  return own_image(digest) && kept_open() &&
+         !memcmp(((const KeptHead *)(const void *)kept.file)->image, digest, 64);
+}
+
+static int write_all(int fd, const void *data, size_t size) {
+  const char *bytes = data;
+  while (size) {
+    ssize_t n = write(fd, bytes, size);
+    if (n < 0 && errno == EINTR) {
+      continue;
+    }
+    if (n <= 0) {
+      return 0;
+    }
+    bytes += n;
+    size -= (size_t)n;
+  }
+  return 1;
+}
+
+static int write_part(int fd, const KeptPart *part, const void *data) {
+  static const char zeros[64];
+  return write_all(fd, part, sizeof *part) && write_all(fd, data, part->size) &&
+         write_all(fd, zeros, whole(part->size) - part->size);
+}
+
+/* Puts a part in the place of the last one of its name. Launches can have the old file
+   mapped, so a new one takes its name. One launch at a time writes it. The others leave
+   it at that. */
+static void store_part(const char digest[65], KeptPart *part, const void *data) {
+  char staged[PATH_MAX], sum[65];
+  struct stat mine, there;
+  if (!own_image(digest) ||
+      snprintf(staged, sizeof staged, "%s.new", kept.path) >= (int)sizeof staged) {
+    return;
+  }
+  zx_kept_folder(staged);
+  int fd = open(staged, O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+  if (fd < 0) {
+    return;
+  }
+  if (flock(fd, LOCK_EX | LOCK_NB) || fstat(fd, &mine) || lstat(staged, &there) ||
+      mine.st_ino != there.st_ino || mine.st_dev != there.st_dev || ftruncate(fd, 0)) {
+    close(fd); /* Another launch writes, or has just finished. */
+    return;
+  }
+  KeptHead head = {0};
+  memcpy(head.magic, kept_magic, sizeof head.magic);
+  memcpy(head.image, digest, sizeof head.image);
+  part_sum(head.image, part, data, sum);
+  memcpy(part->sum, sum, sizeof part->sum);
+  int complete = write_all(fd, &head, sizeof head);
+  kept.file = NULL; /* Another program can have added a part. */
+  if (same_image(digest)) {
+    for (const KeptPart *old = NULL; complete && (old = next_part(old));) {
+      if (strncmp(old->name, part->name, sizeof old->name)) {
+        complete = write_part(fd, old, old + 1);
+      }
+    }
+  }
+  complete = complete && write_part(fd, part, data);
+  if (!complete || rename(staged, kept.path)) {
+    unlink(staged);
+  }
+  close(fd);
+  kept.file = NULL;
+}
+
+unsigned char *zx_kept_read(const char *name, const char digest[65], size_t limit,
+                            size_t *size) {
+  char stamp[96];
+  const KeptPart *part = same_image(digest) ? find_part(name) : NULL;
+  if (!part || part->size > limit || !reader_stamp(stamp) ||
+      memcmp(part->stamp, stamp, sizeof stamp)) {
+    return NULL;
+  }
+  unsigned char *data = malloc(part->size + 1);
+  if (data) {
+    memcpy(data, part + 1, part->size);
+    *size = part->size;
+  }
+  return data;
+}
+
+void zx_kept_write(const char *name, const char digest[65], const void *data,
+                   size_t size) {
+  KeptPart part = {.size = size};
+  snprintf(part.name, sizeof part.name, "%s", name);
+  if (reader_stamp(part.stamp)) {
+    store_part(digest, &part, data);
+  }
+}
+
+/* The identity and the times of an image file, or 0 when they say too little. A file
  * from the last seconds can change again without another time, so it is hashed each
  * time. A file without a name never comes back. */
 static int image_stamp(int fd, size_t size, char key[65]) {
@@ -216,209 +322,60 @@ static int image_stamp(int fd, size_t size, char key[65]) {
 void zx_image_file_digest(int fd, const void *bytes, size_t size, char digest[65]) {
   char key[65], after[65];
   /* A small image is hashed sooner than its record is read. */
-  int kept = size >= 256 * 1024 && image_stamp(fd, size, key);
-  if (kept) {
-    size_t length = 0;
-    unsigned char *known = zx_digest_index(key, 64, &length);
-    if (known && length == 64) {
-      memcpy(digest, known, 64);
-      digest[64] = 0;
-      free(known);
-      return;
-    }
-    free(known);
+  int settled = size >= ZX_KEPT_IMAGE && image_stamp(fd, size, key);
+  const KeptPart *part = settled ? find_part("image") : NULL;
+  if (part && part->size == 64 && !memcmp(part + 1, key, 64)) {
+    memcpy(digest, ((const KeptHead *)(const void *)kept.file)->image, 64);
+    digest[64] = 0;
+    return;
   }
   zx_sha256_hex(bytes, size, digest);
   /* Only when the file did not change while it was read. */
-  if (kept && image_stamp(fd, size, after) && !strcmp(key, after)) {
-    zx_digest_record_index(key, (const unsigned char *)digest, 64);
+  if (settled && image_stamp(fd, size, after) && !strcmp(key, after)) {
+    zx_kept_write("image", digest, key, 64);
   }
 }
 
-/* Machine code that this file wrote for an image, one file for each image in the
- * compiler cache, which trims it. The reader's identity and the image's digest come
- * before the code. The runtime checks the code itself, only as much as a launch uses.
- */
-enum { CODE_IDENTITY = 128, CODE_HEAD = 192 };
-
-/* Cache the executable digest under its local file identity. A replacement
- * gets another index, but identical runner bytes use the same code on every
- * installation. Verification markers themselves stay local to one reader. */
-static int code_reader(char reader[CODE_IDENTITY]) {
-  char stamp[128], key[65];
-  int length = reader_identity(stamp, sizeof stamp);
-  if (!length) {
-    return 0;
+/* Whether the image lies in the folder of this program, or below. */
+static int beside_program(void) {
+  char folder[PATH_MAX];
+  ssize_t length = readlink("/proc/self/exe", folder, sizeof folder - 1);
+  while (length > 0 && folder[length - 1] != '/') {
+    length--;
   }
-  ZxSha256 hash = zx_sha256_begin();
-  static const char domain[] = "ziran-code-reader-1";
-  zx_sha256_update(&hash, domain, sizeof domain);
-  zx_sha256_update(&hash, stamp, (size_t)length);
-  zx_sha256_finish(hash, key);
-  size_t size;
-  unsigned char *known = zx_digest_index(key, 64, &size);
-  if (known && size == 64) {
-    memcpy(reader, known, 64);
-    free(known);
-    return 1;
-  }
-  free(known);
-  int fd = open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
-  if (fd < 0) {
-    return 0;
-  }
-  hash = zx_sha256_begin();
-  char block[16384];
-  for (;;) {
-    ssize_t n = read(fd, block, sizeof block);
-    if (n < 0 && errno == EINTR) {
-      continue;
-    }
-    if (n <= 0) {
-      close(fd);
-      if (n < 0) {
-        return 0;
-      }
-      break;
-    }
-    zx_sha256_update(&hash, block, (size_t)n);
-  }
-  zx_sha256_finish(hash, reader);
-  zx_digest_record_index(key, (const unsigned char *)reader, 64);
-  return 1;
+  return length > 0 && !strncmp(kept.path, folder, (size_t)length);
 }
 
-/* Opens the folder and names the file. */
-static int code_file(const char digest[65], char reader[CODE_HEAD], char name[80],
-                     int create) {
-  static const char key[] = "ziran-kept-code-1";
-  const char *root = getenv("XDG_CACHE_HOME"), *suffix = "";
-  if (!root || *root != '/') {
-    root = getenv("HOME");
-    suffix = "/.cache";
-  }
-  char path[4096], sum[65];
-  memset(reader, 0, CODE_HEAD);
-  if (strlen(digest) != 64 || !root || *root != '/' || !code_reader(reader) ||
-      snprintf(path, sizeof path, "%s%s/ziran/native", root, suffix) >=
-          (int)sizeof path) {
-    return -1;
-  }
-  ZxSha256 hash = zx_sha256_begin();
-  zx_sha256_update(&hash, key, sizeof key);
-  zx_sha256_update(&hash, digest, 64);
-  zx_sha256_update(&hash, reader, CODE_IDENTITY);
-  zx_sha256_finish(hash, sum);
-  memcpy(reader + CODE_IDENTITY, digest, 64);
-  snprintf(name, 80, "%s.code", sum);
-  if (create) {
-    /* The user's cache folder, ours in it and the one for native code. */
-    char *native = strrchr(path, '/'), *ours = native - strlen("/ziran");
-    for (char *end = ours; end; end = end == ours ? native : NULL) {
-      *end = 0;
-      mkdir(path, 0700);
-      *end = '/';
-    }
-    mkdir(path, 0700);
-  }
-  int folder = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-  struct stat st;
-  if (folder >= 0 &&
-      (fstat(folder, &st) || st.st_uid != geteuid() || (st.st_mode & 022))) {
-    close(folder);
-    return -1;
-  }
-  return folder;
-}
-
+/* The stamp of a program is a secret of this machine, so nobody can send machine code
+ * along with an image. A package does bring code, made by another copy of its runner.
+ * That one holds if the image came with this runner, whose bytes it names. */
 const void *zx_kept_code_open(const char digest[65], size_t *size) {
-  char reader[CODE_HEAD], name[80];
-  int folder = code_file(digest, reader, name, 0);
-  if (folder < 0) {
+  char stamp[96], program[65];
+  const KeptPart *part = same_image(digest) ? find_part("code") : NULL;
+  if (!part || !reader_stamp(stamp)) {
     return NULL;
   }
-  int fd = openat(folder, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
-  close(folder);
-  struct stat st;
-  if (fd < 0) {
-    return NULL;
-  }
-  char *file = MAP_FAILED;
-  if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() &&
-      !(st.st_mode & 022) && st.st_size > CODE_HEAD && st.st_size <= INT_MAX) {
-    file = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
-  }
-  close(fd);
-  if (file == MAP_FAILED) {
-    return NULL;
-  }
-  if (memcmp(file, reader, CODE_HEAD)) {
-    munmap(file, (size_t)st.st_size);
-    return NULL;
-  }
-  *size = (size_t)st.st_size - CODE_HEAD;
-  return file + CODE_HEAD;
-}
-
-static int write_all(int fd, const char *bytes, size_t size) {
-  while (size) {
-    ssize_t n = write(fd, bytes, size);
-    if (n < 0 && errno == EINTR) {
-      continue;
+  const void *code = part + 1;
+  *size = part->size;
+  if (memcmp(part->stamp, stamp, sizeof stamp)) {
+    if (!beside_program() || !reader_digest(program) ||
+        memcmp(part->program, program, 64)) {
+      return NULL;
     }
-    if (n <= 0) {
-      return 0;
-    }
-    bytes += n;
-    size -= (size_t)n;
+    KeptPart known = *part;
+    memcpy(known.stamp, stamp, sizeof stamp);
+    store_part(digest, &known, code);
   }
-  return 1;
+  return code;
 }
 
 void zx_kept_code_store(const char digest[65], const void *code, size_t size) {
-  char reader[CODE_HEAD], name[80], stage[96];
-  int folder = code_file(digest, reader, name, 1);
-  if (folder < 0) {
-    return;
+  KeptPart part = {.name = "code", .size = size};
+  char program[65];
+  if (reader_stamp(part.stamp) && reader_digest(program)) {
+    memcpy(part.program, program, sizeof part.program);
+    store_part(digest, &part, code);
   }
-  /* Another launch may have the old file mapped, so a new one takes its name. */
-  snprintf(stage, sizeof stage, ".%s.%ld", name, (long)getpid());
-  /* Writers can overlap. Retention takes the exclusive lock before removing
-     abandoned stages, including when the cache spans PID namespaces. */
-  if (flock(folder, LOCK_SH)) {
-    close(folder);
-    return;
-  }
-  int flags = O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC;
-  int fd = openat(folder, stage, flags, 0600);
-  if (fd < 0 && errno == EEXIST && !flock(folder, LOCK_EX | LOCK_NB)) {
-    /* The kernel may have reassigned an interrupted writer's PID to us. */
-    struct stat st;
-    if (!fstatat(folder, stage, &st, AT_SYMLINK_NOFOLLOW) && S_ISREG(st.st_mode) &&
-        st.st_uid == geteuid() && !(st.st_mode & 022) && st.st_nlink == 1 &&
-        !unlinkat(folder, stage, 0)) {
-      fd = openat(folder, stage, flags, 0600);
-    }
-  }
-  if (fd >= 0) {
-    int whole = write_all(fd, reader, CODE_HEAD) && write_all(fd, code, size);
-    if (close(fd) || !whole || renameat(folder, stage, folder, name)) {
-      unlinkat(folder, stage, 0);
-    }
-  }
-  close(folder);
-}
-
-#else
-
-/* No digest store on this host: every launch runs the checked decode. */
-int zx_digest_verified(const char digest[65]) {
-  (void)digest;
-  return 0;
-}
-
-void zx_digest_record(const char digest[65]) {
-  (void)digest;
 }
 
 #endif

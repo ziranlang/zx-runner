@@ -1,4 +1,5 @@
-/* Run with a fresh private ZIRAN_APPS_ROOT and a large ZX image with builtins. */
+/* Run with a ZX image of at least 256 KiB with builtins, and a path for what is kept.
+ */
 #include "platform/image.h"
 #include "zx/runtime.h"
 #include "zx/sha256.h"
@@ -24,19 +25,18 @@ static void collect(void *host, const ZxRuntime *runtime, uint32_t op, uint32_t 
 }
 
 int main(int argc, char **argv) {
-  assert(argc == 2 && getenv("ZIRAN_APPS_ROOT"));
+  assert(argc == 3);
   struct Visits reference = {0};
   for (int pass = 0; pass < 4; pass++) {
     ZxRuntime r = {0};
     struct Visits current = {0};
     ZxImageBindings bindings = {&current, collect};
+    zx_kept_place(argv[2]);
     zx_load_image_file(&r, argv[1], &bindings);
-    char digest[65], key[96], index[65];
+    char digest[65];
     zx_sha256_hex((const char *)r.program.mapped, r.program.mapped_size, digest);
-    snprintf(key, sizeof key, "ziran-builtins-1:%s", digest);
-    zx_sha256_hex(key, strlen(key), index);
     size_t count = r.program.function_count / 8 + 1, size = 0;
-    unsigned char *bits = zx_digest_index(index, count, &size);
+    unsigned char *bits = zx_kept_read("checked", digest, count, &size);
     assert(bits && size == count);
     size_t marked = 0;
     for (uint32_t i = 0; i < r.program.function_count; i++) {
@@ -56,7 +56,7 @@ int main(int argc, char **argv) {
     /* A short index must be ignored and rebuilt even with a valid checksum. */
     if (pass == 1) {
       assert(count > 1);
-      zx_digest_record_index(index, bits, count - 1);
+      zx_kept_write("checked", digest, bits, count - 1);
     }
     free(bits);
     zx_dispose(&r);

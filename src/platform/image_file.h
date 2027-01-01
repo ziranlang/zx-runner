@@ -20,11 +20,9 @@ static void release_image_file(const unsigned char *bytes, size_t size) {
 #endif
 }
 
-/* Launches a mapped image file. The launch digest store decides whether this
-   image skips the header checks: a recorded digest had its headers checked
-   when the image was first launched. Function bodies are checked on their
-   first call in every launch, so a body the first launch never ran is still
-   checked before it runs. */
+/* Launches a mapped image file. A program whose headers were checked on an earlier
+   launch skips those checks. Function bodies are checked on their first call in every
+   launch, so a body the first launch never ran is still checked before it runs. */
 static void launch_image(ZxRuntime *r, const unsigned char *bytes, size_t size,
                          const char *name, const ZxImageBindings *bindings,
                          char digest[65]) {
@@ -48,23 +46,19 @@ static void launch_image(ZxRuntime *r, const unsigned char *bytes, size_t size,
   if (!digest[0]) {
     zx_sha256_hex((const char *)bytes, size, digest);
   }
-  if (bindings && size >= 256 * 1024) {
-    /* Keep the checked header marker independent of the optional builtin
-     * index. The latter covers only this reader's scan of this exact image. */
-    int verified = zx_digest_verified(digest);
-    if (verified) {
+  if (bindings && size >= ZX_KEPT_IMAGE) {
+    /* The index covers only this reader's scan of this exact image. */
+    uint32_t count;
+    size_t length;
+    unsigned char *bits = zx_kept_read("checked", digest, size / 8 + 1, &length);
+    if (bits) {
       zx_load_resident_trusted(r, bytes, size, NULL);
     } else {
       zx_load_resident(r, bytes, size, NULL);
     }
     ZxImageReader *reader = r->program.reader;
-    char key[96], index_digest[65];
-    int length = snprintf(key, sizeof key, "ziran-builtins-1:%s", digest);
-    zx_sha256_hex(key, (size_t)length, index_digest);
-    size_t count = r->program.function_count / 8 + 1, stored = 0;
-    unsigned char *bits =
-        verified ? zx_digest_index(index_digest, count, &stored) : NULL;
-    if (stored != count) {
+    count = r->program.function_count / 8 + 1;
+    if (bits && length != count) {
       free(bits);
       bits = NULL;
     }
@@ -72,23 +66,15 @@ static void launch_image(ZxRuntime *r, const unsigned char *bytes, size_t size,
     visit_bindings01(r, bindings, reader->imports, reader->import_count, bits,
                      bits ? NULL : reader->binding_bits);
     if (!bits && reader->binding_bits) {
-      zx_digest_record_index(index_digest, reader->binding_bits, count);
+      zx_kept_write("checked", digest, reader->binding_bits, count);
     }
     free(reader->binding_bits);
     reader->binding_bits = NULL;
-    if (!verified) {
-      zx_digest_record(digest);
-    }
-    return;
-  }
-  if (zx_digest_verified(digest)) {
-    zx_load_resident_trusted(r, bytes, size, bindings);
     return;
   }
   zx_load_resident(r, bytes, size, bindings);
-  zx_digest_record(digest);
 #else
-  /* No digest store on this host: every launch runs the checked decode. */
+  /* Every launch runs the checked decode. */
   zx_load_resident(r, bytes, size, bindings);
 #endif
 }

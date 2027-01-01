@@ -149,7 +149,7 @@ static void descriptor_pressure(ino_t first) {
 }
 
 static void private_index(ino_t first) {
-  const char *index = "ziran/image-locks", *other = "ziran/other";
+  const char *index = "ziran-images", *other = "other";
   struct stat st;
   assert(!stat(index, &st) && S_ISREG(st.st_mode) && !st.st_size &&
          !(st.st_mode & 077));
@@ -189,8 +189,8 @@ static void peers(ino_t expected, int count) {
 
 int main(void) {
   char root[4096];
-  assert(getcwd(root, sizeof root) && !setenv("XDG_CACHE_HOME", root, 1));
-  assert(!setenv("ZIRAN_SHARE_IMAGE", "1", 1) && !mkdir("ziran", 0700));
+  assert(getcwd(root, sizeof root) && !setenv("XDG_RUNTIME_DIR", root, 1));
+  assert(!setenv("ZIRAN_SHARE_IMAGE", "1", 1) && !chmod(root, 0700));
   int source = open("app.zx", O_CREAT | O_EXCL | O_RDWR, 0600);
   assert(source >= 0 && !ftruncate(source, SIZE) && !close(source));
   int ready[2];
@@ -221,9 +221,9 @@ int main(void) {
   peers(first, 5);
   peers(first, 10);
   assert(!kill(child, SIGCONT));
-  assert(!chmod("ziran", 0755));
+  assert(!chmod(root, 0755));
   consumer(first, 'a', 1, 0);
-  assert(!chmod("ziran", 0700));
+  assert(!chmod(root, 0700));
   private_index(first);
   descriptor_pressure(first);
   mapping_pressure(first);

@@ -496,19 +496,23 @@ static RunProviders descriptor_providers(ZxRuntime *runtime, const char *descrip
     strcpy(providers.image_digest, digest);
   }
   free(digest);
+  ZxValue kept = property(&r, config, "kept");
+  char *place = kept.type == ZX_STRING ? zx_to_utf8_bytes(&r, kept, NULL) : NULL;
+  zx_kept_place(place);
 #endif
   read_program(runtime, (int)image_fd.number, "ZX image", &providers, needed, NULL);
   provide_data(runtime, &providers, needed);
 #ifdef __linux__
   ZxValue hot = property(&r, config, "hotCode");
   if (hot.type != ZX_VOID) {
-    char *digest = text(&r, hot, "digest"), *library = text(&r, hot, "library");
-    char *compiler = text(&r, hot, "compiler");
-    zx_hot_code_begin(runtime, image_copy, digest, library, compiler);
+    char *digest = text(&r, hot, "digest");
+    char *compiler = text(&r, hot, "compiler"), *key = text(&r, hot, "key");
+    zx_hot_code_begin(runtime, image_copy, digest, place, key, compiler);
+    free(key);
     free(digest);
-    free(library);
     free(compiler);
   }
+  free(place);
 #endif
   zx_dispose(&r);
   return providers;
@@ -546,6 +550,16 @@ static void *load_aot(ZxRuntime *runtime, const char *image, const char *library
   return handle;
 }
 #endif
+
+/* What this launch finds out about the program stays for the next one. */
+static void keep_beside(const char *image) {
+#if defined(__linux__) && !defined(__ANDROID__)
+  char place[PATH_MAX];
+  zx_kept_place(zx_kept_image_place(image, place, sizeof place) ? place : NULL);
+#else
+  (void)image;
+#endif
+}
 
 static RunProviders configured_providers(ZxRuntime *runtime, const char *configuration,
                                          const char *image) {
@@ -588,6 +602,7 @@ static RunProviders configured_providers(ZxRuntime *runtime, const char *configu
     load_image(runtime, image);
 #else
     unsigned char needed[PACK_COUNT] = {0};
+    keep_beside(image);
     read_program(runtime, open(image, O_RDONLY), image, &providers, needed, NULL);
     provide_data(runtime, &providers, needed);
 #endif
@@ -615,6 +630,7 @@ static void set_image_root(const char *image) {
   }
   strcpy(zx_app_root, base);
   free(base);
+  keep_beside(image);
 }
 
 RunProviders zx_run_image_load(ZxRuntime *runtime, int argc, char **argv) {
@@ -941,10 +957,12 @@ static char code_digest[65];
 void zx_run_code_begin(ZxRuntime *runtime, RunProviders *providers) {
   const char *setting = getenv("ZIRAN_KEEP_CODE");
   int always = setting && !strcmp(setting, "1");
-  if ((!always && runtime->program.mapped_size < 256 * 1024) ||
+  if ((!always && runtime->program.mapped_size < ZX_KEPT_IMAGE) ||
       !providers->image_digest[0] || providers->aot ||
       (setting && !strcmp(setting, "0"))) {
     providers->image_digest[0] = 0;
+    /* Images that the program loads later don't get its place. */
+    zx_kept_place(NULL);
     return;
   }
   providers->code = zx_kept_code_open(providers->image_digest, &providers->code_size);

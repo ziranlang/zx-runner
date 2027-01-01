@@ -72,8 +72,8 @@ static int race(int count) {
 
 int main(void) {
   char root[4096];
-  assert(getcwd(root, sizeof root) && !setenv("XDG_CACHE_HOME", root, 1));
-  assert(!setenv("ZIRAN_SHARE_IMAGE", "1", 1) && !mkdir("ziran", 0700));
+  assert(getcwd(root, sizeof root) && !setenv("XDG_RUNTIME_DIR", root, 1));
+  assert(!setenv("ZIRAN_SHARE_IMAGE", "1", 1) && !chmod(root, 0700));
   int source = open("app.zx", O_CREAT | O_EXCL | O_RDWR, 0600);
   assert(source >= 0 && !ftruncate(source, SIZE) && !close(source));
   int sizes[] = {2, 5, 10}, failures = 0;
