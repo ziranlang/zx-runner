@@ -453,7 +453,7 @@ int main(int argc, char **argv) {
     zx_loop_finish(&compiler);
   }
 #endif
-  zx_dispose(&runtime);
+  zx_finish(&runtime);
 #ifdef ZX_TRACE_LLVM
   if (zx_loop_compiler) {
     zx_loop_compiler = NULL;

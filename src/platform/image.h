@@ -26,6 +26,8 @@ void zx_load_image_fd_known(struct ZxRuntime *, int fd, const char *name,
 enum { ZX_KEPT_IMAGE = 256 * 1024 };
 
 void zx_kept_place(const char *place);
+/* Whether the program has such a place. */
+int zx_kept_has_place(void);
 /* Makes the folder of FILE when it is missing. */
 void zx_kept_folder(const char *file);
 /* Gives the place for an image file. Only programs in a build folder and the user's

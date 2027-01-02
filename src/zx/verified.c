@@ -84,6 +84,10 @@ void zx_kept_place(const char *place) {
   }
 }
 
+int zx_kept_has_place(void) {
+  return kept.path[0] != 0;
+}
+
 void zx_kept_folder(const char *file) {
   char path[PATH_MAX];
   const char *end = strrchr(file, '/');

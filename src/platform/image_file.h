@@ -47,29 +47,24 @@ static void launch_image(ZxRuntime *r, const unsigned char *bytes, size_t size,
     zx_sha256_hex((const char *)bytes, size, digest);
   }
   if (bindings && size >= ZX_KEPT_IMAGE) {
-    /* The index covers only this reader's scan of this exact image. */
-    uint32_t count;
-    size_t length;
-    unsigned char *bits = zx_kept_read("checked", digest, size / 8 + 1, &length);
-    if (bits) {
+    /* The list covers only this reader's scan of this exact image. */
+    size_t length = 0;
+    uint32_t *ids = (void *)zx_kept_read("builtins", digest, 1 << 16, &length);
+    if (ids) {
       zx_load_resident_trusted(r, bytes, size, NULL);
     } else {
       zx_load_resident(r, bytes, size, NULL);
     }
     ZxImageReader *reader = r->program.reader;
-    count = r->program.function_count / 8 + 1;
-    if (bits && length != count) {
-      free(bits);
-      bits = NULL;
+    visit_bindings01(r, bindings, reader->imports, reader->import_count, ids,
+                     length / sizeof *ids);
+    if (!ids) {
+      zx_kept_write("builtins", digest, reader->builtins.ids,
+                    reader->builtins.count * sizeof *ids);
     }
-    reader->binding_bits = bits ? bits : calloc(count, 1);
-    visit_bindings01(r, bindings, reader->imports, reader->import_count, bits,
-                     bits ? NULL : reader->binding_bits);
-    if (!bits && reader->binding_bits) {
-      zx_kept_write("checked", digest, reader->binding_bits, count);
-    }
-    free(reader->binding_bits);
-    reader->binding_bits = NULL;
+    free(ids);
+    free(reader->builtins.ids);
+    reader->builtins = (Builtins01){0};
     return;
   }
   zx_load_resident(r, bytes, size, bindings);

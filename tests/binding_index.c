@@ -1,6 +1,7 @@
 /* Run with a ZX image of at least 256 KiB with builtins, and a path for what is kept.
  */
 #include "platform/image.h"
+#include "zx/opcodes.h"
 #include "zx/runtime.h"
 #include "zx/sha256.h"
 #include <assert.h>
@@ -35,30 +36,29 @@ int main(int argc, char **argv) {
     zx_load_image_file(&r, argv[1], &bindings);
     char digest[65];
     zx_sha256_hex((const char *)r.program.mapped, r.program.mapped_size, digest);
-    size_t count = r.program.function_count / 8 + 1, size = 0;
-    unsigned char *bits = zx_kept_read("checked", digest, count, &size);
-    assert(bits && size == count);
-    size_t marked = 0;
-    for (uint32_t i = 0; i < r.program.function_count; i++) {
-      marked += (bits[i / 8] >> (i % 8)) & 1;
+    size_t size = 0;
+    uint32_t *ids = (void *)zx_kept_read("builtins", digest, 1 << 16, &size);
+    assert(ids && size && size % sizeof *ids == 0);
+    size_t count = size / sizeof *ids;
+    /* Each builtin comes once, after the imports and in the order of the list. */
+    assert(current.count >= count);
+    for (size_t i = 0; i < count; i++) {
+      assert(current.items[current.count - count + i] ==
+             ((uint64_t)ZX_OP_BUILTIN << 32 | ids[i]));
+      for (size_t j = 0; j < i; j++) {
+        assert(ids[i] != ids[j]);
+      }
     }
-    assert(marked && marked < r.program.function_count);
     if (!pass) {
       reference = current;
-      printf("%zu ordered visits, %zu marked functions of %u\n", current.count, marked,
-             r.program.function_count);
+      printf("%zu visits, %zu builtins\n", current.count, count);
     } else {
       assert(current.count == reference.count);
       assert(!memcmp(current.items, reference.items,
                      current.count * sizeof *current.items));
       free(current.items);
     }
-    /* A short index must be ignored and rebuilt even with a valid checksum. */
-    if (pass == 1) {
-      assert(count > 1);
-      zx_kept_write("checked", digest, bits, count - 1);
-    }
-    free(bits);
+    free(ids);
     zx_dispose(&r);
   }
   free(reference.items);

@@ -1,7 +1,7 @@
 # Changelog
 
 ## [Unreleased]
-- Linux queues reads for large images and saved code at launch to reduce waits on cold storage.
+- Linux queues reads for large images and saved code at launch to reduce waits on cold storage. Saved code keeps the list of built-in functions that an image uses, so a later start does not search for them.
 - Starting an app again on Linux shows or replaces its open window. See `severalWindows` and `window.handOver`.
 - `ziran run` also compiles the functions of programs that end within a second. Their launches add up in the native cache, and a second of them starts the compiler for every function they used. Launches under 10 ms do not count.
 - Direct Linux images load the audio service when they import it.

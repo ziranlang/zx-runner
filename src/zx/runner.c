@@ -969,7 +969,7 @@ void zx_run_code_begin(ZxRuntime *runtime, RunProviders *providers) {
   const char *setting = getenv("ZIRAN_KEEP_CODE");
   int always = setting && !strcmp(setting, "1");
   if ((!always && runtime->program.mapped_size < ZX_KEPT_IMAGE) ||
-      !providers->image_digest[0] || providers->aot ||
+      !providers->image_digest[0] || providers->aot || !zx_kept_has_place() ||
       (setting && !strcmp(setting, "0"))) {
     providers->image_digest[0] = 0;
     /* Images that the program loads later don't get its place. */
