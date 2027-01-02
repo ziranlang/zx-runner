@@ -139,6 +139,25 @@ static void part_sum(const char image[64], const KeptPart *part, const void *dat
   zx_sha256_finish(hash, sum);
 }
 
+/* The header walk spans the image and calls visit kept code in execution order.
+ * On cold storage each scattered fault can wait for a separate read. Linux may
+ * cap one WILLNEED request at the device's readahead window, so queue short
+ * ranges. Bound speculative I/O even for images with very large resources. */
+static void launch_readahead(int fd, size_t size) {
+  enum { window = 128 * 1024, limit = 16 * 1024 * 1024 };
+
+  if (size < ZX_KEPT_IMAGE) {
+    return;
+  }
+  size_t end = size < limit ? size : limit;
+  for (size_t at = 0; at < end; at += window) {
+    if (posix_fadvise(fd, at, end - at < window ? end - at : window,
+                      POSIX_FADV_WILLNEED)) {
+      break;
+    }
+  }
+}
+
 /* Maps the file, unless it is mapped or somebody else can write it. */
 static int kept_open(void) {
   if (kept.file || !kept.path[0]) {
@@ -153,6 +172,7 @@ static int kept_open(void) {
   if (!fstat(fd, &st) && S_ISREG(st.st_mode) &&
       (st.st_uid == geteuid() || !st.st_uid) && !(st.st_mode & 022) &&
       st.st_size > (off_t)sizeof(KeptHead) && st.st_size <= INT_MAX) {
+    launch_readahead(fd, (size_t)st.st_size);
     file = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
   }
   close(fd);
@@ -320,6 +340,7 @@ static int image_stamp(int fd, size_t size, char key[65]) {
 }
 
 void zx_image_file_digest(int fd, const void *bytes, size_t size, char digest[65]) {
+  launch_readahead(fd, size);
   char key[65], after[65];
   /* A small image is hashed sooner than its record is read. */
   int settled = size >= ZX_KEPT_IMAGE && image_stamp(fd, size, key);
